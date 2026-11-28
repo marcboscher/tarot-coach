@@ -175,6 +175,7 @@ const TKR_05: Heuristic = {
   score(ctx, card) {
     if (trumpPlan(ctx) !== 'losers') return null;
     if (!isTrump(card)) {
+      if (myTrumps(ctx).length === 0) return null;
       const losers = [...new Set(sideLosers(ctx).map((c) => suitOf(c) as Suit))];
       const o = purgeCard(ctx, losers);
       if (!o || o.card !== card) return null;

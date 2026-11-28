@@ -74,8 +74,8 @@ const GEN_08: Heuristic = {
     // All side cards master: GEN-10 (taker) already says to run everything.
     if (card !== mine[0] || (ctx.role === 'taker' && sideLosers(ctx).length === 0)) return null;
     const noTrump = ctx.role === 'taker' ? "La défense n'a plus d'atout" : "Le preneur n'a plus d'atout";
-    const who = ctx.role === 'taker' ? 'les défenseurs devront se défausser' : 'le preneur devra se défausser';
-    return reason(this, `${noTrump} : chacun de vos atouts fait un pli à coup sûr. Jouez ${withArticle(card)} : ${who} et risquent de lâcher une garde.`, 6);
+    const who = ctx.role === 'taker' ? 'les défenseurs devront se défausser et risquent' : 'le preneur devra se défausser et risque';
+    return reason(this, `${noTrump} : chacun de vos atouts fait un pli à coup sûr. Jouez ${withArticle(card)} : ${who} de lâcher une garde.`, 6);
   },
 };
 
@@ -138,7 +138,7 @@ const GEN_05: Heuristic = {
         if (ctx.role === 'defense' && ctx.trickNo <= 6 && !ctx.trick.some((p) => p.seat === ctx.info.taker)) return null;
         const pts = ctx.trick.reduce((sum, p) => sum + points(p.card), 0);
         if (pts > 3) return null;
-        return reason(this, `Le pli ne vaut que ${fmtPts(pts)} : prenez avec votre plus petit atout, ${withArticle(card)}. Si un adversaire surcoupe, il dépense un atout pour presque rien.`, GEN05_CHEAP_TRUMP);
+        return reason(this, `${pts === 1 ? "Le pli ne vaut qu'un point" : `Le pli ne vaut que ${fmtPts(pts)}`} : prenez avec votre plus petit atout, ${withArticle(card)}. Si un adversaire surcoupe, il dépense un atout pour presque rien.`, GEN05_CHEAP_TRUMP);
       }
       return reason(this, `Toutes vos cartes battent ${withArticle(currentCard(ctx))}, mais on peut encore vous reprendre : montez au plus juste avec ${withArticle(card)}, la plus petite.`, GEN05_CHEAP_TRUMP);
     }

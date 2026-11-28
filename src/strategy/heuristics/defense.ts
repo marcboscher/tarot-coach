@@ -290,6 +290,7 @@ const GEN_06: Heuristic = {
   id: 'GEN-06', role: 'defense', phase: 'follow', confidence: 'sourced',
   score(ctx, card) {
     if (!ctx.partnerWinning || card === 'EX' || card === 'T01' || isDiscard(ctx, card)) return null;
+    if (isTrump(card) && ledSuit(ctx.trick) !== 'T') return null; // a forced ruff of the partner's card: DEF-28, MIS-13
     if (defenceSure(ctx) && chargeCandidates(ctx).length > 0) return null; // DEF-47 charges
     const cards = ctx.legal.filter((c) => c !== 'EX' && c !== 'T01' && !isDiscard(ctx, c));
     if (cards.length < 2) return null;
@@ -494,7 +495,7 @@ function guardDiscard(h: Heuristic, ctx: PlayCtx, card: CardId, discarded: Set<S
   const [s, cs] = suits[0];
   if (card !== lowest(cs.filter((c) => points(c) === 0.5))) return null;
   const honours = cs.filter((c) => rankOf(c) >= 11);
-  const keep = honours.length > 0 ? `, et ${cardList(honours)} ${honours.length > 1 ? 'restent gardés' : 'reste gardé'}` : '';
+  const keep = honours.length > 0 ? `, sans dégarnir ${cardList(honours)}` : '';
   return reason(h, `Défaussez-vous ${deCard(card)} : avec ${plural(cs.length, 'carte')} à ${SUIT_NAMES[s]}, c'est la couleur où une petite carte manque le moins${keep}.`, 3);
 }
 
@@ -787,7 +788,9 @@ const DEF_23: Heuristic = {
     }
     if (points(card) !== 0.5 || !takerVoidIn(ctx, s) || card !== lowest(suitCards(ctx, s)) || discouraged(ctx, card)) return null;
     const seat = defSeat(ctx);
-    const twoForOne = seat === 'fond' ? '' : ` ${seat === 'devant' ? 'Vos deux partenaires jouent' : 'Votre partenaire au fond joue'} après lui et pourront surcouper (« 2 pour 1 »).`;
+    const twoForOne = seat === 'fond' ? '' : seat === 'devant'
+      ? ' Vos deux partenaires jouent après lui et pourront surcouper (« 2 pour 1 »).'
+      : ' Votre partenaire au fond joue après lui et pourra surcouper (« 2 pour 1 »).';
     const petit = ctx.info.hand.includes('T01') ? ' Avec le Petit en main, chaque atout qu\'il dépense l\'éloigne de votre Petit.' : '';
     return reason(this, `Jouez dans la coupe avec ${withArticle(card)} : ${takerName(ctx)} n'a plus de ${SUIT_NAMES[s]} et devra couper. Chaque coupe raccourcit ses atouts.${twoForOne}${petit}`, 12);
   },
