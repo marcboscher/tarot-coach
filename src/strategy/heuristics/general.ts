@@ -1,10 +1,12 @@
 import { type CardId, type Suit, isTrump, points, rankOf, suitOf } from '../../engine/cards';
+import { ledSuit } from '../../engine/legality';
 import { trickWinner } from '../../engine/trick';
 import { capitalize, cardList, withArticle } from '../fr';
 import type { Heuristic, PlayCtx } from './index';
 import {
   SUIT_NAMES, chelemInProgress, fmtPts, isMaster, isOpponent, masterTrumps, mayHoldTrumpAbove,
-  oppTrumps, oppTrumpsText, opponents, plural, reason, seatLabel, sideLosers, sideSuits, winRisk, winsNow,
+  behindSeats, oppTrumps, oppTrumpsText, opponents, plural, reason, seatLabel, sideLosers, sideSuits, trumpPlayWords,
+  winRisk, winsNow,
 } from './util';
 
 // Card-play heuristics for any role (KB §5 GEN-xx, §7 MIS-05), plus the taker's closing rule GEN-10.
@@ -119,7 +121,8 @@ const GEN_05: Heuristic = {
       if (isTrump(card)) {
         const sure = winners.filter((c) => isTrump(c) && winRisk(ctx, c).kind === 'sure');
         if (sure[0] === card) {
-          return reason(this, `${capitalize(withArticle(card))} est le plus petit atout qui gagne sans pouvoir être surcoupé par ceux qui jouent après vous.`, GEN05_SURE_TRUMP);
+          const after = ledSuit(ctx.trick) === 'T' ? "sans qu'un adversaire après vous puisse monter au-dessus" : 'sans pouvoir être surcoupé par ceux qui jouent après vous';
+          return reason(this, `${capitalize(withArticle(card))} est le plus petit atout qui gagne ${after}.`, GEN05_SURE_TRUMP);
         }
         if (sure.length > 0) return null;
       }
@@ -129,7 +132,10 @@ const GEN_05: Heuristic = {
       const sureSide = winners.filter((c) => !isTrump(c) && winRisk(ctx, c).kind === 'sure');
       if (sureSide.length > 0) {
         if (card !== sureSide[0]) return null;
-        return reason(this, `${capitalize(withArticle(card))} gagne ce pli à coup sûr : aucun adversaire après vous ne peut le battre ni couper. C'est la plus petite carte qui le fait.`, GEN05_SURE_SIDE);
+        // A partner still to play may overtake: then it is the side, not this card, that surely wins.
+        const partnerBehind = ctx.role === 'defense' && behindSeats(ctx).some((x) => x !== ctx.info.taker);
+        const wins = partnerBehind ? `Votre camp gagne ce pli à coup sûr avec ${withArticle(card)}` : `${capitalize(withArticle(card))} gagne ce pli à coup sûr`;
+        return reason(this, `${wins} : aucun adversaire après vous ne peut le battre ni couper. C'est la plus petite carte qui le fait.`, GEN05_SURE_SIDE);
       }
       const pick = winners.find((c) => c !== 'T01');
       if (card !== pick) return null;
@@ -138,7 +144,8 @@ const GEN_05: Heuristic = {
         if (ctx.role === 'defense' && ctx.trickNo <= 6 && !ctx.trick.some((p) => p.seat === ctx.info.taker)) return null;
         const pts = ctx.trick.reduce((sum, p) => sum + points(p.card), 0);
         if (pts > 3) return null;
-        return reason(this, `${pts === 1 ? "Le pli ne vaut qu'un point" : `Le pli ne vaut que ${fmtPts(pts)}`} : prenez avec votre plus petit atout, ${withArticle(card)}. Si un adversaire surcoupe, il dépense un atout pour presque rien.`, GEN05_CHEAP_TRUMP);
+        const t = trumpPlayWords(ctx, card);
+        return reason(this, `${pts === 1 ? "Le pli ne vaut qu'un point" : `Le pli ne vaut que ${fmtPts(pts)}`} : ${t.verb} au plus juste avec ${t.name}. Si un adversaire ${t.over}, il dépense un atout pour presque rien.`, GEN05_CHEAP_TRUMP);
       }
       return reason(this, `Toutes vos cartes battent ${withArticle(currentCard(ctx))}, mais on peut encore vous reprendre : montez au plus juste avec ${withArticle(card)}, la plus petite.`, GEN05_CHEAP_TRUMP);
     }

@@ -1,6 +1,7 @@
 import { type CardId, type Suit, isTrump, points, rankOf, suitOf } from '../../engine/cards';
 import { ledSuit } from '../../engine/legality';
 import { trickWinner } from '../../engine/trick';
+import { withArticle } from '../fr';
 import { SUIT_NAMES } from '../handEval';
 import type { Reason } from '../types';
 import type { Heuristic, PlayCtx } from './index';
@@ -225,4 +226,21 @@ export function oppTrumpsText(t: OppTrumps, who = t.subject): string {
     ? `certains sont peut-être chez vos partenaires${t.alsoIn.includes('chien') ? ' ou au chien' : ''}`
     : "d'autres sont peut-être au chien";
   return `${who} a au plus ${plural(t.n, 'atout')} (${where})`;
+}
+
+/**
+ * How to name the trump `card` I would play to the current trick, truthfully: "votre plus petit atout" only when it
+ * is the lowest trump I hold (the Petit aside), else "le plus petit atout qui monte / qui passe"; the verb follows the
+ * trick (a trump lead: monter; a side lead nobody trumped yet: couper; already trumped: surcouper).
+ */
+export function trumpPlayWords(ctx: PlayCtx, card: CardId): { name: string; verb: 'montez' | 'coupez' | 'surcoupez'; over: string } {
+  const lowestHeld = myTrumps(ctx).filter((c) => c !== 'T01').sort((a, b) => rankOf(a) - rankOf(b))[0];
+  const led = ledSuit(ctx.trick);
+  const verb = led === 'T' ? 'montez' : ctx.trick.some((p) => isTrump(p.card)) ? 'surcoupez' : 'coupez';
+  const name = card === lowestHeld
+    ? `votre plus petit atout, ${withArticle(card)}`
+    : `${withArticle(card)}, le plus petit atout qui ${verb === 'montez' ? 'monte' : 'passe'}`;
+  // What an opponent behind would do to beat it.
+  const over = led === 'T' ? 'monte au-dessus' : 'surcoupe';
+  return { name, verb, over };
 }

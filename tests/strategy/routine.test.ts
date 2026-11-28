@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardId } from '../../src/engine/cards';
 import { HEURISTICS, type PlayCtx, scoreCard } from '../../src/strategy/heuristics';
 import '../../src/strategy/heuristics/all';
+import { isMaster } from '../../src/strategy/heuristics/util';
 import { buildCtx } from './helpers';
 
 // Routine card-play situations (Task 23 coverage): following low, winning cheaply, discards, purging losers,
@@ -88,7 +89,8 @@ describe('following a partner (GEN-06, MIS-13)', () => {
 
   it('when every card goes over the partner, plays the smallest', () => {
     expect(best(overPartner()).card).toBe('S07');
-    expect(reasonOf(overPartner(), 'S07', 'GEN-06')!.text).toMatch(/au plus juste/);
+    expect(reasonOf(overPartner(), 'S07', 'GEN-06')!.text).toMatch(/jouez la plus petite, le 7 de Pique/);
+    expect(reasonOf(overPartner(), 'S07', 'GEN-06')!.text).not.toMatch(/au plus juste/);
   });
 
   it("plays the smallest trump under a partner's winning trump", () => {
@@ -117,7 +119,7 @@ describe('winning cheaply (GEN-05)', () => {
   it('a forced ruff of a 1-point trick with a defender behind: the smallest trump', () => {
     const ctx = cheapRuff();
     expect(best(ctx).card).toBe('T02');
-    expect(reasonOf(ctx, 'T02', 'GEN-05')!.text).toMatch(/plus petit atout/);
+    expect(reasonOf(ctx, 'T02', 'GEN-05')!.text).toMatch(/coupez au plus juste avec votre plus petit atout, le 2 d'atout\. Si un adversaire surcoupe/);
   });
 });
 
@@ -136,6 +138,39 @@ describe('losing cheaply (GEN-05)', () => {
   });
 });
 
+describe('truthful trump wording (GEN-05, GEN-06)', () => {
+  it('on a trump lead the smallest over-trump is "le plus petit atout qui monte", not "votre plus petit atout"', () => {
+    // A defender (1) led the 12 d'atout; I, the taker, hold 3, 4, 6, 9 and 16: only the 16 goes over.
+    const ctx = buildCtx({ hand: ['T16', 'T09', 'T06', 'T04', 'T03', 'H05'], trick: [{ seat: 1, card: 'T12' }], emptyTricks: 6 });
+    expect(ctx.legal).toEqual(['T16']);
+    const two = buildCtx({ hand: ['T18', 'T16', 'T09', 'T06', 'H05'], trick: [{ seat: 1, card: 'T12' }], emptyTricks: 6 });
+    const r = reasonOf(two, 'T16', 'GEN-05')!;
+    expect(r.text).toMatch(/montez au plus juste avec le 16 d'atout, le plus petit atout qui monte/);
+    expect(r.text).toMatch(/monte au-dessus/);
+    expect(r.text).not.toMatch(/votre plus petit atout|surcoupe/);
+  });
+
+  it('a ruff over a trump already played says "surcoupez"', () => {
+    const ctx = buildCtx({ hand: ['T18', 'T16', 'T02', 'H11'], trick: [{ seat: 2, card: 'D04' }, { seat: 3, card: 'T05' }], emptyTricks: 7 });
+    expect(ctx.legal).toEqual(['T18', 'T16']);
+    expect(reasonOf(ctx, 'T16', 'GEN-05')!.text).toMatch(/surcoupez au plus juste avec le 16 d'atout, le plus petit atout qui passe/);
+  });
+
+  it("forced over a partner's trump: the smallest that goes over, named as such", () => {
+    // Partner 3 leads the 8 d'atout, the taker (1) plays after me; I hold 3, 10, 14: only 10 and 14 are legal.
+    const ctx = buildCtx({ seat: 0, taker: 1, emptyTricks: 6, hand: ['T14', 'T10', 'T03', 'H05'], trick: [{ seat: 3, card: 'T08' }] });
+    expect(ctx.legal).toEqual(['T14', 'T10']);
+    const r = reasonOf(ctx, 'T10', 'GEN-06')!;
+    expect(r.text).toMatch(/vous devez monter : jouez le 10 d'atout, le plus petit atout qui monte/);
+    expect(r.text).not.toMatch(/votre plus petit atout/);
+  });
+
+  it('a sure side card with a partner still to play: "votre camp gagne ce pli"', () => {
+    // The taker (3) leads the 5 de Cœur; my Cœurs beat it; my partners play after me.
+    expect(reasonOf(allMineWin(), 'H07', 'GEN-05')!.text).toMatch(/^Votre camp gagne ce pli à coup sûr avec le 7 de Cœur/);
+  });
+});
+
 describe('taker leads (TKR-05, GEN-01, GEN-08)', () => {
   it('purges the shortest losing suit before drawing trumps', () => {
     const ctx = purge();
@@ -147,7 +182,8 @@ describe('taker leads (TKR-05, GEN-01, GEN-08)', () => {
     const ctx = purgeIntoDiscarder();
     expect(reasonOf(ctx, 'D05', 'GEN-01')!.weight).toBeLessThan(0);
     expect(reasonOf(ctx, 'D05', 'GEN-01')!.text).toMatch(/ni Carreau ni atout/);
-    expect(best(ctx).card).toBe('H08');
+    // Cœur and Trèfle are both 3 long: Trèfle, without an honour, goes first.
+    expect(best(ctx).card).toBe('C06');
   });
 
   it('the opponents have no trump left: run a trump, each one is a sure trick (GEN-08)', () => {
@@ -173,7 +209,10 @@ describe('defence leads (DEF-23, DEF-22, DEF-16)', () => {
   it('leads a small trump when the Petit has fallen and every suit lead is discouraged', () => {
     const ctx = trumpWhenSuitsBad();
     expect(best(ctx).card).toBe('T06');
-    expect(reasonOf(ctx, 'T06', 'DEF-16')!.text).toMatch(/Le Petit est tombé/);
+    const r = reasonOf(ctx, 'T06', 'DEF-16')!;
+    expect(r.text).toMatch(/Le Petit est tombé.*un petit atout, le 6 d'atout/);
+    expect(r.confidence).toBe('disputed');
+    expect(r.weight).toBe(2); // disputed: half weight
   });
 });
 
@@ -181,7 +220,19 @@ describe('discards (DEF-45)', () => {
   it('every suit guards an honour: a small card from the longest suit', () => {
     const ctx = guardDiscard();
     expect(best(ctx).card).toBe('S02');
-    expect(reasonOf(ctx, 'S02', 'DEF-45')!.text).toMatch(/6 cartes à Pique/);
+    expect(reasonOf(ctx, 'S02', 'DEF-45')!.text).toMatch(/6 cartes à Pique.*la Dame de Pique y garde encore 4 petites cartes/);
+  });
+});
+
+describe('chien cards seen by a defender', () => {
+  it('a Dame seen in a Garde chien may still be in the taker\'s hand: my Cavalier is not master', () => {
+    const ctx = buildCtx({
+      seat: 0, taker: 1, emptyTricks: 4, chienSeen: ['D13', 'S02', 'S03', 'H02', 'C02', 'C03'],
+      completed: [[{ seat: 1, card: 'D14' }, { seat: 2, card: 'D02' }, { seat: 3, card: 'D03' }, { seat: 0, card: 'D04' }]],
+      hand: ['D12', 'D05', 'S09', 'T06'],
+    });
+    expect(ctx.inf.unseen).toContain('D13');
+    expect(isMaster(ctx, 'D12')).toBe(false);
   });
 });
 

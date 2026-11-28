@@ -7,7 +7,8 @@ import type { InfoSet } from './infoset';
  * played", whether or not the location is known. `knownHolders` gives the location when it is certain.
  * On a Prise/Garde, a defender knows the taker kept every chien king, oudler or trump that was not
  * shown in the écart (those cards cannot be discarded otherwise): they stay in `unseen` and are mapped
- * to the taker in `knownHolders`. Other chien cards may be in the taker's hand or écart: excluded.
+ * to the taker in `knownHolders`. Other unplayed chien cards may be in the taker's hand or in his écart: they
+ * stay in `unseen` (still possibly in play) with no known holder.
  */
 export interface Inferences {
   played: Set<CardId>;
@@ -41,13 +42,13 @@ export function infer(info: InfoSet): Inferences {
 
   const known = new Set<CardId>([...info.hand, ...played, ...info.chienSeen, ...info.myEcart, ...info.shownEcartTrumps]);
   const knownHolders: Record<CardId, number> = {};
-  // Defender view: chien kings/oudlers/trumps not shown in the écart are certainly in the taker's hand.
+  // Defender view: chien kings/oudlers/trumps not shown in the écart are certainly in the taker's hand. Any other
+  // chien card not played is either in his hand or in his écart: still possibly in play, location unknown.
   if (info.taker !== null && info.seat !== info.taker) {
     for (const c of info.chienSeen) {
-      if ((isKing(c) || isOudler(c) || isTrump(c)) && !info.shownEcartTrumps.includes(c) && !played.has(c)) {
-        known.delete(c);
-        knownHolders[c] = info.taker;
-      }
+      if (info.shownEcartTrumps.includes(c) || played.has(c)) continue;
+      known.delete(c);
+      if (isKing(c) || isOudler(c) || isTrump(c)) knownHolders[c] = info.taker;
     }
   }
   const unseen = ALL_CARDS.filter((c) => !known.has(c));

@@ -6,7 +6,7 @@ import { GENERAL_HEURISTICS } from './general';
 import type { Heuristic, PlayCtx } from './index';
 import {
   SUIT_NAMES, couldHold, fmtPts, isMaster, mayHoldTrumpAbove, myTrumps, plural, reason,
-  seatLabel, sideSuits, winRisk, winsNow,
+  seatLabel, sideSuits, trumpPlayWords, winRisk, winsNow,
 } from './util';
 
 // Defence card-play heuristics (KB §4 DEF-xx, §5 GEN-06, §7 MIS-07…MIS-17).
@@ -302,7 +302,9 @@ const GEN_06: Heuristic = {
     const w = winningCard(ctx)!;
     const what = isTrump(card) ? `votre plus petit atout, ${withArticle(card)}` : `votre plus petite carte, ${withArticle(card)}`;
     if (under.length === 0) {
-      return reason(this, `Toutes vos cartes passent au-dessus ${deCard(w.card)} de ${partnerName(ctx, w.seat)}${takerPlayed(ctx) ? '' : ` et ${takerName(ctx)} joue après vous`} : montez au plus juste avec ${isTrump(card) ? `votre plus petit atout, ${withArticle(card)}` : `la plus petite, ${withArticle(card)}`}.`, 3);
+      // Forced over the partner, not trying to win: spend the least.
+      const play = isTrump(card) ? `vous devez monter : jouez ${trumpPlayWords(ctx, card).name}` : `jouez la plus petite, ${withArticle(card)}`;
+      return reason(this, `Toutes vos cartes passent au-dessus ${deCard(w.card)} de ${partnerName(ctx, w.seat)}${takerPlayed(ctx) ? '' : ` et ${takerName(ctx)} joue après vous`} : ${play}.`, 3);
     }
     if (defenceSure(ctx)) {
       return reason(this, `${capitalize(partnerName(ctx, w.seat))} gagne ce pli avec ${withArticle(w.card)} et vous n'avez aucun honneur à y charger : jouez ${what}, et gardez les autres pour la suite.`, 3);
@@ -489,13 +491,15 @@ const DEF_45: Heuristic = {
 function guardDiscard(h: Heuristic, ctx: PlayCtx, card: CardId, discarded: Set<Suit>) {
   const led = ledSuit(ctx.trick);
   const suits = [...sideSuits(ctx).entries()]
-    .filter(([s, cs]) => s !== led && !discarded.has(s) && cs.length >= 3 && cs.some((c) => points(c) === 0.5))
+    // Keep at least one small card next to the honours after the discard.
+    .filter(([s, cs]) => s !== led && !discarded.has(s) && cs.filter((c) => rankOf(c) < 11).length >= 2)
     .sort(([, a], [, b]) => b.length - a.length);
   if (suits.length === 0) return null;
   const [s, cs] = suits[0];
   if (card !== lowest(cs.filter((c) => points(c) === 0.5))) return null;
   const honours = cs.filter((c) => rankOf(c) >= 11);
-  const keep = honours.length > 0 ? `, sans dégarnir ${cardList(honours)}` : '';
+  const left = cs.length - 1 - honours.length;
+  const keep = honours.length > 0 ? ` ; ${cardList(honours)} ${honours.length > 1 ? 'y gardent' : 'y garde'} encore ${left > 1 ? `${left} petites cartes` : 'une petite carte'}` : '';
   return reason(h, `Défaussez-vous ${deCard(card)} : avec ${plural(cs.length, 'carte')} à ${SUIT_NAMES[s]}, c'est la couleur où une petite carte manque le moins${keep}.`, 3);
 }
 
@@ -907,7 +911,9 @@ const DEF_16: Heuristic = {
     if (side.length === 0 || !side.every((c) => discouraged(ctx, c))) return null;
     const low = ctx.info.hand.filter((c) => leadTrumpCandidate(ctx, c)).sort((a, b) => rankOf(a) - rankOf(b))[0];
     if (card !== low) return null;
-    return reason(this, `${safe}, et toutes vos entames à la couleur sont déconseillées ici : entamez un petit atout, ${withArticle(card)}. Chaque tour d'atout use ceux du preneur.`, 4);
+    // [OWN] reading of DEF-16 (KB D-1 records the trump-lead dispute): disputed, so it counts half.
+    const what = rankOf(card) <= 10 ? `un petit atout, ${withArticle(card)}` : `atout avec ${withArticle(card)}, le plus bas que vous puissiez entamer`;
+    return { ...reason(this, `${safe}, et toutes vos entames à la couleur sont déconseillées ici : entamez ${what}. Chaque tour d'atout use ceux du preneur.`, 4), confidence: 'disputed' };
   },
 };
 

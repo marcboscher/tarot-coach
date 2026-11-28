@@ -63,7 +63,8 @@ export function suggestEcart(hand24: CardId[], contract: Contract): { cards: Car
     const s = suitOf(c) as Suit;
     const r = rankOf(c);
     if (hasKing(s)) return (r === 13 ? 600 : r >= 11 ? 500 : 400) + r; // King guards and K-Q-x (ECA-10).
-    if (len(s) >= 5) return 300 + r; // Long suit kept whole (ECA-05).
+    if (len(s) >= 6) return 380 + r; // A 6+ card long suit is kept whole, before a mariage (ECA-05).
+    if (len(s) >= 5) return 300 + r; // Long suit.
     if (r >= 11) {
       if (mariage(s) && r >= 12) return 350 + r; // Small mariage, kept before the long suit's small cards (ECA-06).
       return isFragile(c, len(s), false) ? -r : 150 + r; // Fragile honour: bank its points (ECA-07).

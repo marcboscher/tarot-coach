@@ -159,7 +159,8 @@ function purgeCard(ctx: PlayCtx, suits: Suit[]): { card: CardId; suit: Suit; len
       && !opponents(ctx).some((o) => ctx.inf.voids[o]?.has(suit)))
     .map(({ suit, cards }) => ({ suit, len: cards.length, card: [...cards].sort((a, b) => rankOf(a) - rankOf(b))[0] }))
     .filter((o) => !isMaster(ctx, o.card))
-    .sort((a, b) => a.len - b.len || points(a.card) - points(b.card));
+    .map((o) => ({ ...o, honours: (sideSuits(ctx).get(o.suit) ?? []).filter((c) => rankOf(c) >= 11).length }))
+    .sort((a, b) => a.len - b.len || a.honours - b.honours || points(a.card) - points(b.card));
   return opts[0] ?? null;
 }
 

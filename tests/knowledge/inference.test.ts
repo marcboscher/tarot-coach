@@ -59,8 +59,9 @@ describe('infer', () => {
     expect(inf.unseen).not.toContain('T10');
   });
 
-  it('unseen excludes hand, played, chien, écart, shown écart trumps', () => {
-    const inf = infer(base({ hand: ['H01'], chienSeen: ['H02'], myEcart: ['H03'], shownEcartTrumps: ['T05'], tricks: [trick(0, [{ seat: 0, card: 'H04' }])] }));
+  it('unseen excludes hand, played, écart, shown écart trumps (and the chien for the taker)', () => {
+    const spec = { hand: ['H01'], chienSeen: ['H02'], myEcart: ['H03'], shownEcartTrumps: ['T05'], tricks: [trick(0, [{ seat: 0, card: 'H04' }])] };
+    const inf = infer(base({ ...spec, seat: 0, taker: 0 }));
     expect(inf.unseen).toHaveLength(78 - 5);
     expect(ALL_CARDS.length).toBe(78);
   });
@@ -140,7 +141,9 @@ describe('infer', () => {
     expect(inf.kingsOut).toContain('H14');
     expect(inf.unseen).toContain('T09');
     expect(inf.unseen).not.toContain('T12');
-    expect(inf.unseen).not.toContain('D05');
+    // A small chien card may be in the taker's hand or in his écart: still possibly in play, holder unknown.
+    expect(inf.unseen).toContain('D05');
+    expect(inf.unseen).toContain('C03');
     expect(inf.trumpsOut).toBe(21 - 1); // all but the shown écart trump T12
     expect(inf.oudlersOut).not.toContain('EX'); // played
     // taker's own view: they are in hand, not in knownHolders

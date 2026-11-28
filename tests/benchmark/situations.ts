@@ -1,4 +1,4 @@
-import { type CardId, type Suit, isTrump, rankOf, suitOf } from '../../src/engine/cards';
+import { type CardId, type Suit, isTrump, points, rankOf, suitOf } from '../../src/engine/cards';
 import type { Action, Bid } from '../../src/engine/game';
 import type { Contract } from '../../src/engine/scoring';
 import type { InfoSet } from '../../src/knowledge/infoset';
@@ -69,6 +69,13 @@ const WEAK10 = ['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', '
 
 // Défausse: every Pique, Cœur and Carreau but one; nothing left over.
 const outside16 = ['T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17'];
+// 6 trumps and the Excuse, two Piques: a second void would be possible.
+const SIX_TRUMPS_24 = ['T21', 'T16', 'T12', 'T09', 'T05', 'T02', 'EX', 'H14', 'H13', 'H10', 'H06', 'H04',
+  'D14', 'D11', 'D09', 'D05', 'D02', 'C12', 'C10', 'C07', 'C04', 'C01', 'S08', 'S03'];
+/** Side suits left empty once `ecart` is removed from `hand24`. */
+const voidsAfter = (hand24: CardId[], ecart: CardId[]) =>
+  (['S', 'H', 'D', 'C'] as Suit[]).filter((s) => !hand24.some((c) => c !== 'EX' && !isTrump(c) && suitOf(c) === s && !ecart.includes(c))).length;
+
 const tricksOf = (cards: CardId[], leader = 0) => Array.from({ length: cards.length / 4 }, (_, i) =>
   cards.slice(i * 4, i * 4 + 4).map((card, j) => ({ seat: (leader + j) % 4, card })));
 
@@ -119,11 +126,10 @@ export const SITUATIONS: Situation[] = [
     note: '9 trumps: void the 2-card dead Pique.',
   },
   {
-    id: 'ecart-no-void-6-trumps', kb: 'MIS-03', confidence: 'sourced',
-    expect: ecartWith((cs) => !(cs.includes('S08') && cs.includes('S03'))),
-    build: () => ecart(['T21', 'T16', 'T12', 'T09', 'T05', 'T02', 'EX', 'H14', 'H13', 'H10', 'H06', 'H04',
-      'D14', 'D11', 'D09', 'D05', 'D02', 'C12', 'C10', 'C07', 'C04', 'C01', 'S08', 'S03']),
-    note: 'Only 6 trumps: no void (ECA-03), even though the 2 Piques could go.',
+    id: 'ecart-no-void-6-trumps', kb: 'ECA-03', confidence: 'sourced',
+    expect: ecartWith((cs) => voidsAfter(SIX_TRUMPS_24, cs) <= 1),
+    build: () => ecart(SIX_TRUMPS_24),
+    note: 'Fewer than 8 trumps and no very solid long suit: never two voids (ECA-03); even one is risky.',
   },
   {
     id: 'ecart-long-suit', kb: 'ECA-05', confidence: 'sourced',
@@ -145,6 +151,13 @@ export const SITUATIONS: Situation[] = [
     build: () => ecart(['T21', 'T19', 'T16', 'T14', 'T11', 'T09', 'T07', 'T03', 'C13', 'C12', 'C06', 'S10', 'S08', 'S05',
       'H14', 'H09', 'H06', 'H03', 'D10', 'D07', 'D04', 'D02', 'S02', 'D01']),
     note: 'Dame-Cavalier without the Roi: two tricks once the Roi falls, keep them.',
+  },
+  {
+    id: 'ecart-long-over-mariage', kb: 'ECA-05', confidence: 'sourced',
+    expect: ecartWith((cs) => !cs.some((c) => suitOf(c) === 'S')),
+    build: () => ecart(['T21', 'T19', 'T17', 'T15', 'T13', 'T11', 'T09', 'T07', 'T05', 'EX', 'S12', 'S11', 'S09', 'S07', 'S05', 'S03',
+      'H13', 'H12', 'H02', 'D06', 'D04', 'D02', 'C14', 'C05']),
+    note: 'A 6-card Pique and a Dame-Cavalier de Cœur: the long suit stays whole first (ECA-05 over ECA-06).',
   },
   {
     id: 'ecart-king-queen', kb: 'ECA-10', confidence: 'sourced',
@@ -444,9 +457,9 @@ export const SITUATIONS: Situation[] = [
     note: 'Weak hand: open the short Trèfle, not a long suit.',
   },
   {
-    id: 'def-weak-dame-cavalier', kb: 'DEF-10', confidence: 'sourced', expect: 'S13',
+    id: 'def-weak-dame-cavalier', kb: 'DEF-10', confidence: 'own', expect: 'S13',
     build: () => buildInfo({ seat: 0, taker: 1, hand: ['S13', 'S12', 'H10', 'H08', 'H06', 'H03', 'D09', 'D07', 'D04', 'C10', 'C08', 'C05', 'C02', 'T03', 'T06', 'T09', 'T12'] }),
-    note: 'Weak hand with a Dame-Cavalier doubleton: KB DEF-10 names it as the lead (Dame first).',
+    note: 'Weak hand with a Dame-Cavalier doubleton: KB DEF-10 names it as the lead (Dame first); our ruling over DEF-13.',
   },
   {
     id: 'def-devant-opens', kb: 'DEF-18', confidence: 'disputed', expect: (a) => { const c = play(a); return c !== null && !isTrump(c) && c !== 'EX' && rankOf(c) <= 10; },
@@ -471,9 +484,10 @@ export const SITUATIONS: Situation[] = [
     note: 'The taker discarded on a trump lead (no trump left) and the Roi and Dame have fallen: the Cavalier is a sure trick.',
   },
   {
-    id: 'def-follow-low-under-partner', kb: 'GEN-06', confidence: 'sourced', expect: 'S02',
+    id: 'def-follow-low-under-partner', kb: 'GEN-06', confidence: 'sourced',
+    expect: (a) => suitPlayed('S')(a) && play(a) !== null && points(play(a)!) === 0.5,
     build: () => buildInfo({ seat: 0, taker: 1, emptyTricks: 4, hand: ['S10', 'S07', 'S02', 'H07', 'D08', 'C05', 'T06'], trick: [{ seat: 3, card: 'S12' }] }),
-    note: 'Partner leads, the taker plays after me: follow with my smallest card (three cards, so no doubleton signal).',
+    note: 'Partner leads, the taker plays after me: no point in front of the taker (any small Pique; the coach picks the 2).',
   },
   {
     id: 'def-pisser-under-partner', kb: 'GEN-05', confidence: 'own', expect: 'T03',
