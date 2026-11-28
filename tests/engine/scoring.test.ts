@@ -103,6 +103,14 @@ describe('scoreDeal', () => {
     for (const s of [ann, not, fail, def]) expect(sum(s.deltas)).toBe(0);
   });
 
+  it('announced chelem made by the defence: two independent -200 lines', () => {
+    const s = scoreDeal(base({ takerPile: pile(10, 0), chelem: { announced: true, madeBy: 'defense' } }));
+    const ch = s.lines.filter((l) => l.rule === 'regle.chelem');
+    expect(ch.map((l) => l.value)).toEqual([-200, -200]);
+    expect(s.perDefender).toBe(-(25 + 46) - 400);
+    expect(sum(s.deltas)).toBe(0);
+  });
+
   it('line values sum to perDefender', () => {
     const s = scoreDeal(
       base({

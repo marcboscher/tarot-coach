@@ -83,10 +83,10 @@ export function scoreDeal(input: ScoreInput): DealScore {
       value: chelem.announced ? 400 : 200,
       rule: 'regle.chelem',
     });
-  } else if (chelem.announced) {
-    lines.push({ label: 'Grand Chelem annoncé et chuté', value: -200, rule: 'regle.chelem' });
-  } else if (chelem.madeBy === 'defense') {
-    lines.push({ label: 'Chelem de la défense', value: -200, rule: 'regle.chelem' });
+  } else {
+    // Separate clauses (KB 1.8 / 8.7): announced-not-made and defence-made both apply, independently.
+    if (chelem.announced) lines.push({ label: 'Chelem annoncé non réalisé', value: -200, rule: 'regle.chelem' });
+    if (chelem.madeBy === 'defense') lines.push({ label: 'Chelem réalisé par la défense', value: -200, rule: 'regle.chelem' });
   }
 
   const perDefender = lines.reduce((s, l) => s + l.value, 0);
