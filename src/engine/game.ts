@@ -137,12 +137,22 @@ function defaultEcart(hand24: CardId[]): CardId[] {
   return chosen;
 }
 
+/**
+ * Chelem in progress on the last trick (announced, or the taker's side won tricks 1-17) and the
+ * taker plays the Excuse there: the Excuse wins it, stays with the taker, and Petit au bout moves to trick 17.
+ */
+function takerExcuseEndsChelem(s: GameState, lastCards: Played[]): boolean {
+  const taker = s.taker as number;
+  if (!lastCards.some((p) => p.card === 'EX' && p.seat === taker)) return false;
+  return s.chelemAnnounced || s.tricks.slice(0, TRICKS - 1).every((t) => t.winner === taker);
+}
+
 /** Piles of the finished deal, chien and écart included. */
 export function finalPiles(s: GameState): { taker: CardId[]; defense: CardId[]; excuseAdjust: { taker: number; defense: number } } {
   const piles = collectPiles(
     s.tricks.map((t) => ({ cards: t.cards, winner: t.winner as number })),
     s.taker as number,
-    { chelemAnnounced: s.chelemAnnounced },
+    { chelemAnnounced: s.chelemAnnounced || takerExcuseEndsChelem(s, s.tricks[TRICKS - 1].cards) },
   );
   switch (s.contract) {
     case 'prise':
@@ -248,7 +258,7 @@ function applyPlay(s: GameState, a: Extract<Action, { type: 'play' }>): GameStat
   }
 
   // Trick complete. Chelem announced + taker's Excuse on the last trick: the Excuse wins.
-  const excuseWins = s.chelemAnnounced && idx === TRICKS - 1 && cards.some((p) => p.card === 'EX' && p.seat === s.taker);
+  const excuseWins = idx === TRICKS - 1 && takerExcuseEndsChelem(s, cards);
   const winner = trickWinner(cards, { excuseWins });
   const done = { ...trick, cards, winner };
   const tricks = [...s.tricks.slice(0, idx), done];
@@ -264,9 +274,9 @@ function computeScore(s: GameState): DealScore {
   const side = (seat: number | null): Side => (seat === taker ? 'taker' : 'defense');
   const piles = finalPiles(s);
 
-  // Petit au bout: last trick, or trick 17 when the taker's Excuse ended an announced chelem.
+  // Petit au bout: last trick, or trick 17 when the taker's Excuse ended a chelem.
   const lastCards = s.tricks[TRICKS - 1].cards;
-  const excuseEnd = s.chelemAnnounced && lastCards.some((p) => p.card === 'EX' && p.seat === taker);
+  const excuseEnd = takerExcuseEndsChelem(s, lastCards);
   const petitTrick = s.tricks[excuseEnd ? TRICKS - 2 : TRICKS - 1];
   const petitAuBout = petitTrick.cards.some((p) => p.card === 'T01') ? side(petitTrick.winner) : null;
 

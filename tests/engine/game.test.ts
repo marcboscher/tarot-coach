@@ -22,12 +22,20 @@ function bidUp(s: GameState, contract: 'prise' | 'garde' | 'garde_sans' | 'garde
   return st;
 }
 
+function deepFreeze<T>(o: T): T {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    Object.values(o as object).forEach(deepFreeze);
+  }
+  return o;
+}
+
 function playOut(s0: GameState): GameState {
   let s = s0;
   let guard = 0;
   while (s.phase !== 'done' && s.phase !== 'redeal') {
     if (++guard > 500) throw new Error('no progress');
-    s = apply(s, legalActions(s)[0]);
+    s = apply(deepFreeze(s), legalActions(s)[0]);
   }
   return s;
 }
@@ -259,6 +267,21 @@ describe('last-trick rules', () => {
   it('chelem by the defence when the taker wins nothing', () => {
     const last = [{ seat: 1, card: 'H06' }, { seat: 2, card: 'H03' }, { seat: 3, card: 'H04' }, { seat: 0, card: 'H01' }];
     const end = finish(lastTrick({ chelemAnnounced: false, taker: 0, last, winner17: 1 }), last);
-    expect(end.score!.lines.some((l) => l.label.includes('défense'))).toBe(true);
+    expect(end.tricks.filter((t) => t.winner === 0).length).toBe(0);
+    const chelemLines = end.score!.lines.filter((l) => l.rule === 'regle.chelem');
+    expect(chelemLines.map((l) => l.value)).toEqual([-200]);
+  });
+  it('unannounced chelem in progress, taker plays Excuse last: Excuse wins, stays with taker, +200', () => {
+    const last = [{ seat: 0, card: 'EX' }, { seat: 1, card: 'T10' }, { seat: 2, card: 'T11' }, { seat: 3, card: 'T12' }];
+    const end = finish(lastTrick({ chelemAnnounced: false, taker: 0, last, winner17: 0, petitInTrick17: true }), last);
+    expect(end.tricks[17].winner).toBe(0);
+    expect(finalPiles(end).taker).toContain('EX');
+    expect(end.score!.lines.find((l) => l.rule === 'regle.petit-au-bout')?.value).toBe(40);
+    expect(end.score!.lines.filter((l) => l.rule === 'regle.chelem').map((l) => l.value)).toEqual([200]);
+  });
+  it('announced chelem that fails: -200', () => {
+    const last = [{ seat: 1, card: 'H06' }, { seat: 2, card: 'H03' }, { seat: 3, card: 'H04' }, { seat: 0, card: 'H01' }];
+    const end = finish(lastTrick({ chelemAnnounced: true, taker: 0, last, winner17: 0 }), last);
+    expect(end.score!.lines.filter((l) => l.rule === 'regle.chelem').map((l) => l.value)).toEqual([-200]);
   });
 });
