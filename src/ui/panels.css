@@ -1,0 +1,38 @@
+/* Action panels above the hand (bidding, écart, announces). */
+
+/* ---------- panels ---------- */
+.panel {
+  width: min(100%, 900px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 14px;
+  background: linear-gradient(180deg, rgba(250, 244, 230, 0.97), rgba(226, 213, 184, 0.97));
+  border: 1px solid var(--gilt);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.panel__text {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.panel__text p {
+  margin: 2px 0 0;
+}
+.panel__title {
+  font-size: 22px;
+}
+.panel__hint {
+  font-style: italic;
+  color: var(--ink-soft);
+}
+.panel__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.panel__buttons--small {
+  margin-top: 6px;
+}

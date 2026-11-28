@@ -1,0 +1,47 @@
+/* Your hand: rows of overlapped cards, chien and advice marks. */
+
+/* ---------- hand ---------- */
+.bottom-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.hand {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 14px;
+}
+.hand__row {
+  display: flex;
+  justify-content: center;
+}
+.hand__row + .hand__row {
+  margin-top: calc(-1 * var(--hand-row-overlap));
+}
+.hand__slot {
+  transform-origin: 50% 130%;
+}
+.hand__slot--marked .card::after {
+  content: 'chien';
+  position: absolute;
+  right: 4%;
+  bottom: 3%;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: var(--gilt);
+  color: var(--ink);
+  font: 700 12px/1.4 var(--font-body);
+}
+/* The coach's recommended card(s), after "Conseil". */
+.hand__slot--advised .card {
+  box-shadow: 0 0 0 3px var(--gilt), 0 0 16px 6px rgba(240, 200, 110, 0.75);
+}
+@media (hover: hover) {
+  .hand--active .card--tappable:not(.card--dimmed):not(.card--selected):hover {
+    transform: translateY(-7%);
+  }
+}

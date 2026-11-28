@@ -1,0 +1,374 @@
+/* Popovers, dialogs, toasts, deal summary, score sheet, settings and the rulebook screen. */
+
+/* ---------- popovers and dialogs ---------- */
+.popover-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(10, 8, 5, 0.25);
+}
+.popover {
+  width: min(100%, 440px);
+  padding: 14px 18px 8px;
+  background: linear-gradient(180deg, #fbf6ea, var(--ivory));
+  border: 2px solid var(--gilt);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.popover__msg {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 600;
+}
+.popover__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 6px;
+}
+.popover__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  background: rgba(10, 8, 5, 0.55);
+}
+.modal {
+  width: min(100%, 540px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #fbf6ea, var(--ivory));
+  border: 2px solid var(--gilt);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 5px var(--ivory),
+    0 0 0 6px var(--gilt-dark),
+    0 16px 40px rgba(0, 0, 0, 0.6);
+}
+.modal--wide {
+  width: min(100%, 760px);
+}
+.modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 6px 20px;
+  border-bottom: 1px solid var(--ivory-dark);
+}
+.modal__head h2 {
+  font-size: 26px;
+}
+.modal__body {
+  padding: 10px 20px 14px;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.modal__body h3 {
+  margin-top: 12px;
+  font-size: 21px;
+}
+.modal__body p {
+  margin: 6px 0;
+}
+.modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--ivory-dark);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 70;
+  max-width: 90vw;
+  padding: 12px 18px;
+  border: 1px solid var(--danger);
+  border-radius: 10px;
+  background: var(--ivory);
+  color: var(--danger);
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+/* Live flag: the coach would have played another card (non-blocking, above the hand). */
+.toast--flag {
+  border-color: var(--gilt-dark);
+  color: var(--ink);
+  font-weight: 400;
+}
+
+/* ---------- deal summary and score sheet ---------- */
+.num {
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+.summary__lead {
+  font-size: 20px;
+}
+.summary__lines,
+.scores {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: lining-nums;
+}
+.summary__lines caption {
+  caption-side: top;
+  text-align: left;
+  font-style: italic;
+  color: var(--ink-soft);
+  padding-bottom: 2px;
+}
+.summary__lines td,
+.scores td,
+.scores th {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ivory-dark);
+}
+.summary__lines td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.summary__total td {
+  font-weight: 700;
+  border-top: 2px solid var(--gilt);
+}
+.summary__players {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.summary__players li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  border: 1px solid var(--ivory-dark);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.4);
+}
+.summary__players li.is-taker {
+  border-color: var(--gilt);
+}
+.summary__players strong {
+  font-size: 22px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.summary__aside {
+  margin-top: 12px;
+}
+.summary__aside p {
+  font-style: italic;
+  color: var(--ink-soft);
+}
+.summary__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.review {
+  margin-top: 16px;
+  border-top: 2px solid var(--gilt);
+  padding-top: 8px;
+}
+.review__title {
+  margin: 0 0 6px;
+}
+.review__empty {
+  font-style: italic;
+}
+.review__items {
+  margin: 0;
+  padding-left: 22px;
+}
+.review__items > li {
+  margin-bottom: 10px;
+}
+.review__items > li.is-undone {
+  color: var(--ink-soft);
+}
+.review__place {
+  font-weight: 700;
+}
+.review__line {
+  margin: 2px 0;
+}
+.review__why {
+  margin: 2px 0;
+  padding-left: 18px;
+  color: var(--ink-soft);
+}
+.review__cost {
+  margin: 2px 0;
+  color: var(--danger);
+}
+.report__done {
+  margin-left: 8px;
+  font-style: italic;
+}
+.scores__wrap {
+  overflow-x: auto;
+}
+.scores th {
+  text-align: left;
+  font-family: var(--font-display);
+}
+.scores th.num {
+  text-align: right;
+}
+.scores td.is-taker {
+  font-weight: 700;
+}
+.scores tfoot th {
+  border-top: 2px solid var(--gilt);
+  border-bottom: none;
+}
+
+/* ---------- settings ---------- */
+.field {
+  border: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.field legend {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.segmented label,
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+}
+.segmented label.is-on {
+  background: linear-gradient(180deg, #e7c47c, var(--gilt));
+  font-weight: 700;
+}
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.check {
+  display: flex;
+  border: none;
+  background: none;
+  padding: 0;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--gilt-dark);
+}
+
+/* ---------- rulebook screen ---------- */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: linear-gradient(180deg, #fbf6ea, var(--ivory));
+}
+.screen__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 2px solid var(--gilt);
+  background: linear-gradient(180deg, #f8f1e0, var(--ivory-dark));
+}
+.screen__head h1 {
+  font-size: 28px;
+  color: var(--gilt-dark);
+}
+.screen__body {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.rulebook {
+  padding: 12px max(16px, calc((100% - 760px) / 2)) 40px;
+}
+.rulebook__toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  padding: 8px 0 14px;
+  border-bottom: 1px solid var(--ivory-dark);
+}
+.rulebook__toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--felt-700);
+  font-weight: 700;
+}
+.rule {
+  padding: 14px 12px;
+  border-left: 4px solid transparent;
+  scroll-margin-top: 8px;
+}
+.rule--focus {
+  border-left-color: var(--gilt);
+  background: rgba(199, 154, 69, 0.14);
+  border-radius: 0 8px 8px 0;
+}
+.rule h2 {
+  font-size: 26px;
+  margin-bottom: 4px;
+}
+.rule p,
+.rule li {
+  font-size: 19px;
+}
+.rule p {
+  margin: 8px 0;
+}
+.rule__source {
+  font-style: italic;
+  color: var(--ink-soft);
+  font-size: 16px !important;
+}
