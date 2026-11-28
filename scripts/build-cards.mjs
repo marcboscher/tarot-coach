@@ -52,6 +52,26 @@ async function trimmed(file) {
   return { data, fallback: true };
 }
 
+const IVORY = [243, 235, 217];
+const MAX_GAIN = 1.12;
+
+// Paper level = 85th percentile of each channel (ink and art sit far below it).
+async function paperGains(buf) {
+  const { data, info } = await sharp(buf).raw().toBuffer({ resolveWithObject: true });
+  return [0, 1, 2].map((ch) => {
+    const hist = new Array(256).fill(0);
+    for (let i = ch; i < data.length; i += info.channels) hist[data[i]]++;
+    let acc = 0;
+    const target = (data.length / info.channels) * 0.85;
+    let level = 255;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (acc >= target) { level = v; break; }
+    }
+    return Math.min(MAX_GAIN, Math.max(1 / MAX_GAIN, IVORY[ch] / Math.max(level, 1)));
+  });
+}
+
 async function build(id, srcName) {
   const file = join(SRC, `${srcName}.jpg`);
   if (!existsSync(file)) throw new Error(`missing source: ${file}`);
@@ -63,10 +83,10 @@ async function build(id, srcName) {
   const data = await sharp(trimmedData)
     .extract({ left: ix, top: iy, width: tm.width - 2 * ix, height: tm.height - 2 * iy })
     .toBuffer();
-  const out = await sharp(data)
-    .resize(W, H, { fit: 'fill' })
-    .normalise({ lower: 1, upper: 99 })
-    .tint({ r: 255, g: 246, b: 228 }) // slight warm ivory cast, same for every card
+  const resized = await sharp(data).resize(W, H, { fit: 'fill' }).removeAlpha().toBuffer();
+  const gains = await paperGains(resized);
+  const out = await sharp(resized)
+    .linear(gains, [0, 0, 0]) // per-channel white balance onto the common ivory
     .ensureAlpha()
     .composite([{ input: mask, blend: 'dest-in' }])
     .webp({ quality: QUALITY, alphaQuality: 90 })
