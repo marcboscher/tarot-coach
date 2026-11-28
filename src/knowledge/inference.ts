@@ -2,11 +2,17 @@ import { ALL_CARDS, type CardId, type Suit, isKing, isOudler, isTrump, points, r
 import { ledSuit } from '../engine/legality';
 import type { InfoSet } from './infoset';
 
+/**
+ * Field semantics: `unseen`, `trumpsOut`, `kingsOut` and `oudlersOut` all mean "not in my hand and not yet
+ * played", whether or not the location is known. `knownHolders` gives the location when it is certain.
+ * On a Prise/Garde, a defender knows the taker kept every chien king, oudler or trump that was not
+ * shown in the écart (those cards cannot be discarded otherwise): they stay in `unseen` and are mapped
+ * to the taker in `knownHolders`. Other chien cards may be in the taker's hand or écart: excluded.
+ */
 export interface Inferences {
   played: Set<CardId>;
-  /** Not in my hand, not played, not a known chien/écart card: spread over the other seats (and the unseen chien). */
   unseen: CardId[];
-  /** Unseen trumps (T01-T21; the Excuse is not counted). */
+  /** Trumps in `unseen` (T01-T21; the Excuse is not counted). */
   trumpsOut: number;
   /** Per seat: suits (and 'T') it is certainly out of. */
   voids: Record<number, Set<Suit | 'T'>>;
@@ -14,16 +20,36 @@ export interface Inferences {
   trumpCeiling: Record<number, number | null>;
   kingsOut: CardId[];
   oudlersOut: CardId[];
-  /** Cards shown in another seat's poignée and not yet played, mapped to that seat. */
+  /** Unplayed cards whose holder is certain, other than my own: poignée-shown cards, and (defender view) chien cards the taker had to keep. */
   knownHolders: Record<CardId, number>;
   /** Card points of completed tricks credited to each side (Excuse and écart/chien subtleties ignored). */
   pointsWon: { taker: number; defense: number };
+}
+
+const LAST_TRICK = 17;
+
+/** Mirrors the engine: chelem announced, or the taker plays the Excuse last having won tricks 1-17. */
+function chelemInProgress(info: InfoSet, lastCards: { seat: number; card: CardId }[]): boolean {
+  if (info.chelemAnnounced) return true;
+  const taker = info.taker;
+  if (taker === null || !lastCards.some((p) => p.card === 'EX' && p.seat === taker)) return false;
+  return info.tricks.slice(0, LAST_TRICK).every((t) => t.winner === taker);
 }
 
 export function infer(info: InfoSet): Inferences {
   const played = new Set<CardId>(info.tricks.flatMap((t) => t.cards.map((p) => p.card)));
 
   const known = new Set<CardId>([...info.hand, ...played, ...info.chienSeen, ...info.myEcart, ...info.shownEcartTrumps]);
+  const knownHolders: Record<CardId, number> = {};
+  // Defender view: chien kings/oudlers/trumps not shown in the écart are certainly in the taker's hand.
+  if (info.taker !== null && info.seat !== info.taker) {
+    for (const c of info.chienSeen) {
+      if ((isKing(c) || isOudler(c) || isTrump(c)) && !info.shownEcartTrumps.includes(c) && !played.has(c)) {
+        known.delete(c);
+        knownHolders[c] = info.taker;
+      }
+    }
+  }
   const unseen = ALL_CARDS.filter((c) => !known.has(c));
 
   const voids: Record<number, Set<Suit | 'T'>> = { 0: new Set(), 1: new Set(), 2: new Set(), 3: new Set() };
@@ -50,18 +76,35 @@ export function infer(info: InfoSet): Inferences {
     });
   }
 
-  const knownHolders: Record<CardId, number> = {};
   for (const pg of info.poignees) {
     if (pg.seat === info.seat) continue;
     for (const c of pg.cards) if (!played.has(c)) knownHolders[c] = pg.seat;
   }
 
   const pointsWon = { taker: 0, defense: 0 };
-  for (const t of info.tricks) {
-    if (t.winner === null) continue;
-    const side = t.winner === info.taker ? 'taker' : 'defense';
-    for (const p of t.cards) pointsWon[side] += points(p.card);
-  }
+  info.tricks.forEach((t, idx) => {
+    if (t.winner === null) return;
+    const sideOf = (seat: number): 'taker' | 'defense' => (seat === info.taker ? 'taker' : 'defense');
+    const winnerSide = sideOf(t.winner);
+    for (const p of t.cards) {
+      if (p.card !== 'EX') {
+        pointsWon[winnerSide] += points(p.card);
+        continue;
+      }
+      // Excuse: stays with the side that played it, which pays 0.5 to the winner's side.
+      // Last trick: goes to the winner, unless a chelem is in progress.
+      const ownerSide = sideOf(p.seat);
+      if (idx === LAST_TRICK) {
+        pointsWon[chelemInProgress(info, t.cards) ? ownerSide : winnerSide] += points(p.card);
+      } else {
+        pointsWon[ownerSide] += points(p.card);
+        if (ownerSide !== winnerSide) {
+          pointsWon[ownerSide] -= 0.5;
+          pointsWon[winnerSide] += 0.5;
+        }
+      }
+    }
+  });
 
   return {
     played,

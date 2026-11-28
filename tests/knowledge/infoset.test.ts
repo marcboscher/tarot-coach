@@ -20,33 +20,46 @@ describe('infoSet', () => {
 
   it('chien is hidden while bidding', () => {
     const s = newDeal(1, 3);
-    if (s.phase === 'bidding') expect(infoSet(s, 0).chienSeen).toEqual([]);
+    expect(s.phase).toBe('bidding');
+    expect(infoSet(s, 0).chienSeen).toEqual([]);
   });
 
-  it('never exposes other seats unplayed cards (mid-deal, Garde Sans)', () => {
+  it('never exposes other seats unplayed cards, from any viewpoint (mid-deal, Garde Sans)', () => {
     const s = playDeal('garde_sans', 22);
     expect(s.tricks.length).toBeGreaterThan(1);
-    const json = JSON.stringify(infoSet(s, 0));
-    for (const seat of [1, 2, 3]) {
-      for (const c of s.hands[seat]) {
-        const shown = s.poignees.some((p) => p.cards.includes(c));
-        if (!shown) expect(json).not.toContain(`"${c}"`);
+    for (const v of [0, 1, 2, 3]) {
+      const json = JSON.stringify(infoSet(s, v));
+      for (const o of [0, 1, 2, 3].filter((x) => x !== v)) {
+        for (const c of s.hands[o]) {
+          if (!s.poignees.some((p) => p.cards.includes(c))) expect(json, `seat ${v} sees ${c} of seat ${o}`).not.toContain(`"${c}"`);
+        }
       }
+      for (const c of s.chien) if (!s.hands[v].includes(c)) expect(json).not.toContain(`"${c}"`);
     }
-    // the unrevealed chien is not exposed either
-    for (const c of s.chien) if (!s.hands[0].includes(c)) expect(json).not.toContain(`"${c}"`);
   });
 
-  it('never exposes other seats unplayed cards (mid-deal, Garde) except the public chien', () => {
+  it('never exposes other seats unplayed cards or the taker écart, from any viewpoint (mid-deal, Garde)', () => {
     const s = playDeal('garde', 22, 7);
-    const json = JSON.stringify(infoSet(s, 0));
-    for (const seat of [1, 2, 3]) {
-      for (const c of s.hands[seat]) {
-        const allowed = s.chien.includes(c) || s.poignees.some((p) => p.cards.includes(c));
-        if (!allowed) expect(json).not.toContain(`"${c}"`);
+    expect(s.tricks.length).toBeGreaterThan(1);
+    expect(s.phase).toBe('play');
+    const taker = s.taker as number;
+    expect(s.ecart).toHaveLength(6);
+    for (const v of [0, 1, 2, 3]) {
+      const json = JSON.stringify(infoSet(s, v));
+      for (const o of [0, 1, 2, 3].filter((x) => x !== v)) {
+        for (const c of s.hands[o]) {
+          const allowed = s.chien.includes(c) || s.poignees.some((p) => p.cards.includes(c));
+          if (!allowed) expect(json, `seat ${v} sees ${c} of seat ${o}`).not.toContain(`"${c}"`);
+        }
+      }
+      if (v !== taker) {
+        // écart cards stay hidden unless publicly shown trumps or visible in the chien
+        for (const c of s.ecart) {
+          if (!s.shownEcartTrumps.includes(c) && !s.chien.includes(c)) expect(json, `écart ${c} leaked to ${v}`).not.toContain(`"${c}"`);
+        }
+        expect(infoSet(s, v).myEcart).toEqual([]);
       }
     }
-    if (s.taker !== 0) for (const c of s.ecart) if (!s.shownEcartTrumps.includes(c)) expect(json).not.toContain(`"${c}"`);
   });
 
   it('includes the current partial trick with winner null', () => {

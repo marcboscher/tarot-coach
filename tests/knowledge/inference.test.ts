@@ -54,7 +54,7 @@ describe('infer', () => {
       tricks: [trick(0, [{ seat: 0, card: 'T21' }, { seat: 1, card: 'T07' }, { seat: 2, card: 'T08' }, { seat: 3, card: 'EX' }], 0)],
     });
     const inf = infer(info);
-    expect(inf.trumpsOut).toBe(21 - 6); // distinct known: own T10 T21 (T21 also played), played T07 T08, chien T02, écart T04
+    expect(inf.trumpsOut).toBe(21 - 5); // distinct known: own T10 T21 (T21 also played), played T07 T08, écart T04; chien T02 is the taker's, still out
     expect(inf.unseen).not.toContain('EX');
     expect(inf.unseen).not.toContain('T10');
   });
@@ -106,5 +106,44 @@ describe('infer', () => {
       const unseen = new Set(inf.unseen);
       for (const o of [0, 1, 2, 3]) if (o !== seat) for (const c of s.hands[o]) expect(unseen.has(c)).toBe(true);
     }
+  });
+
+  it('Excuse played by a defender on a trick won by the taker stays with the defence, 0.5 to the taker', () => {
+    const inf = infer(base({
+      taker: 1,
+      tricks: [trick(0, [{ seat: 0, card: 'H02' }, { seat: 1, card: 'H13' }, { seat: 2, card: 'EX' }, { seat: 3, card: 'H03' }], 1)],
+    }));
+    expect(inf.pointsWon).toEqual({ taker: 0.5 + 3.5 + 0.5 + 0.5, defense: 4.5 - 0.5 });
+  });
+
+  it('Excuse on the last trick goes to the winner, unless a chelem is in progress', () => {
+    const filler = Array.from({ length: 17 }, () => trick(0, [], 1));
+    const last = trick(0, [{ seat: 0, card: 'EX' }, { seat: 1, card: 'H02' }], 1);
+    const none = infer(base({ taker: 1, tricks: [...filler, last] }));
+    expect(none.pointsWon).toEqual({ taker: 5, defense: 0 });
+    const lastDef = trick(0, [{ seat: 0, card: 'EX' }, { seat: 1, card: 'H02' }], 2);
+    const plain = infer(base({ taker: 1, tricks: [...Array.from({ length: 17 }, () => trick(0, [], 2)), lastDef] }));
+    expect(plain.pointsWon).toEqual({ taker: 0, defense: 5 });
+    const chelem = infer(base({ taker: 1, chelemAnnounced: true, tricks: [...filler, last] }));
+    expect(chelem.pointsWon).toEqual({ taker: 0.5, defense: 4.5 });
+  });
+
+  it('defender view: kept chien king/trump are the taker\'s, still out and counted', () => {
+    const info = base({
+      seat: 0, taker: 1, contract: 'garde',
+      chienSeen: ['H14', 'T09', 'D05', 'T12', 'EX', 'C03'],
+      shownEcartTrumps: ['T12'],
+      tricks: [trick(0, [{ seat: 0, card: 'S02' }, { seat: 1, card: 'EX' }])],
+    });
+    const inf = infer(info);
+    expect(inf.knownHolders).toEqual({ H14: 1, T09: 1 });
+    expect(inf.kingsOut).toContain('H14');
+    expect(inf.unseen).toContain('T09');
+    expect(inf.unseen).not.toContain('T12');
+    expect(inf.unseen).not.toContain('D05');
+    expect(inf.trumpsOut).toBe(21 - 1); // all but the shown écart trump T12
+    expect(inf.oudlersOut).not.toContain('EX'); // played
+    // taker's own view: they are in hand, not in knownHolders
+    expect(infer({ ...info, seat: 1, hand: ['H14', 'T09'] }).knownHolders).toEqual({});
   });
 });
