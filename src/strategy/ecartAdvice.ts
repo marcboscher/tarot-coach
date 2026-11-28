@@ -1,24 +1,14 @@
-import { type CardId, type Suit, cardName, isTrump, points, rankOf, sortHand, suitOf } from '../engine/cards';
+import { type CardId, type Suit, isTrump, points, rankOf, sortHand, suitOf } from '../engine/cards';
 import { ECART_SIZE, ecartRules } from '../engine/ecart';
 import type { Contract } from '../engine/scoring';
+import { capitalize, cardList as names } from './fr';
 import { SUITS, SUIT_NAMES } from './handEval';
 import type { Reason } from './types';
 
 // Écart advice from the strategy KB §3.1 (ECA-01…ECA-13) and §7 MIS-03.
 
-/** "le 7 de Pique", "la Dame de Carreau", "l'As de Cœur". */
-export function withArticle(c: CardId): string {
-  const name = cardName(c);
-  if (/^(As|Excuse)/.test(name)) return `l'${name}`;
-  return name.startsWith('Dame') ? `la ${name}` : `le ${name}`;
-}
-
-/** "a", "a et b", "a, b et c". */
-export function frList(items: string[]): string {
-  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`;
-}
-
-const names = (cards: CardId[]) => frList(sortHand(cards).map(withArticle));
+/** ECA-07: a Dame, Cavalier or Valet that is singleton or doubleton in a suit without its Roi. */
+const isFragile = (c: CardId, suitLen: number, kingHeld: boolean) => !kingHeld && rankOf(c) >= 11 && suitLen <= 2;
 
 /** Voids the trumps can afford: none below 7 (ECA-03/04), one at 7 or with the Petit to bring au bout (MIS-03, ECA-09), else two. */
 function maxVoids(nTrumps: number, hasPetit: boolean): number {
@@ -66,17 +56,6 @@ export function suggestEcart(hand24: CardId[], contract: Contract): { cards: Car
   for (const s of voided) {
     add('ECA-02', `Coupe à ${SUIT_NAMES[s]} : vous écartez ${names(suitCards(s))}. Avec ${nTrumps} atouts, vous pourrez couper à ${SUIT_NAMES[s]} et prendre les points que la défense y jouera.`, 1);
   }
-  const missedVoid = voidable.some((s) => !voided.includes(s) && len(s) + chosen.length <= ECART_SIZE);
-  if (missedVoid) {
-    if (limit === 0) {
-      add('ECA-03', `Avec ${nTrumps} atouts seulement, ne faites pas de coupe : chaque coupe vous raccourcit et la défense vous déborderait à l'atout.`, 0);
-    } else if (hasPetit && nTrumps >= 8) {
-      add('ECA-09', `Pour mener le Petit au bout, une seule coupe : il faut encore des atouts à la fin de la donne.`, 0);
-    } else {
-      add('MIS-03', `Une seule coupe avec ${nTrumps} atouts : deux coupes vous feraient déborder à l'atout, et la défense ferait tomber votre longue.`, 0);
-    }
-  }
-
   // Fill: the least useful cards first.
   const keep = (c: CardId): number => {
     const s = suitOf(c) as Suit;
@@ -85,7 +64,7 @@ export function suggestEcart(hand24: CardId[], contract: Contract): { cards: Car
     if (len(s) >= 5) return 300 + r; // Long suit kept whole (ECA-05).
     if (r >= 11) {
       if (hand24.includes(`${s}13`) && hand24.includes(`${s}12`) && r >= 12) return 200 + r; // Small mariage (ECA-06).
-      return len(s) <= 3 ? -r : 150 + r; // Fragile honour: bank its points (ECA-07).
+      return isFragile(c, len(s), false) ? -r : 150 + r; // Fragile honour: bank its points (ECA-07).
     }
     return 20 + 15 * len(s) + r; // Small cards, shortest suit first.
   };
@@ -101,11 +80,51 @@ export function suggestEcart(hand24: CardId[], contract: Contract): { cards: Car
     }
   }
 
+  // Never keep a lone Dame or Cavalier whose guards went to the écart (ECA-07): bank the honour, keep a guard instead.
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const s of SUITS) {
+      if (hasKing(s)) continue;
+      const kept = suitCards(s).filter((c) => !chosen.includes(c));
+      if (kept.length !== 1 || rankOf(kept[0]) < 12) continue;
+      const honour = kept[0];
+      const guards = suitCards(s, chosen).filter((c) => rankOf(c) < rankOf(honour));
+      if (guards.length === 0) continue;
+      const small = guards.filter((c) => rankOf(c) < 11);
+      const back = (small.length > 0 ? small : guards).sort((a, b) => rankOf(b) - rankOf(a))[0];
+      chosen.splice(chosen.indexOf(back), 1, honour);
+      changed = true;
+    }
+  }
+
+  // Why no further void: only when one was still possible and the limit stopped it.
+  const missedVoid = voidable.some((s) => !voided.includes(s) && len(s) + voided.reduce((t, v) => t + len(v), 0) <= ECART_SIZE);
+  if (missedVoid && voidsNow() >= limit) {
+    if (limit === 0) {
+      add('ECA-03', `Avec ${nTrumps} atouts seulement, ne faites pas de coupe : chaque coupe vous raccourcit et la défense vous déborderait à l'atout.`, 0);
+    } else if (limit === 2) {
+      add('ECA-03', `Deux coupes, pas plus : avec ${nTrumps} atouts, une troisième vous ferait couper trop souvent et vous seriez débordé à l'atout.`, 0);
+    } else if (hasPetit && nTrumps >= 8) {
+      add('ECA-09', `Pour mener le Petit au bout, une seule coupe : il faut encore des atouts à la fin de la donne.`, 0);
+    } else {
+      add('MIS-03', `Une seule coupe avec ${nTrumps} atouts : deux coupes vous feraient déborder à l'atout, et la défense ferait tomber votre longue.`, 0);
+    }
+  }
+
   // Explanations of the fill and of what is kept.
   const honours = chosen.filter((c) => rankOf(c) >= 11);
-  if (honours.length > 0) {
-    const one = honours.length === 1;
-    add('ECA-07', `${cap(names(honours))} : à l'écart, ${one ? 'ses points sont' : 'leurs points sont'} à vous pour sûr ; mal ${one ? 'gardé, cet honneur serait pris' : 'gardés, ces honneurs seraient pris'} par un honneur adverse.`, 1, 'sourced', 'regle.points');
+  const inVoid = honours.filter((c) => voided.includes(suitOf(c) as Suit));
+  const fragile = honours.filter((c) => !inVoid.includes(c) && isFragile(c, len(suitOf(c) as Suit), hasKing(suitOf(c) as Suit)));
+  const other = honours.filter((c) => !inVoid.includes(c) && !fragile.includes(c));
+  if (inVoid.length > 0) {
+    add('ECA-07', `En coupant la couleur, vous mettez ${names(inVoid)} à l'abri : ${inVoid.length > 1 ? 'leurs' : 'ses'} points sont à vous pour sûr.`, 1, 'sourced', 'regle.points');
+  }
+  if (fragile.length > 0) {
+    const one = fragile.length === 1;
+    add('ECA-07', `${capitalize(names(fragile))} : ${one ? 'trop peu gardé, cet honneur serait pris' : 'trop peu gardés, ces honneurs seraient pris'} par un honneur adverse ; à l'écart, ${one ? 'ses' : 'leurs'} points sont à vous pour sûr.`, 1, 'sourced', 'regle.points');
+  }
+  if (other.length > 0) {
+    add('ECA-07', `${capitalize(names(other))} : à l'écart, ${other.length > 1 ? 'leurs' : 'ses'} points sont à vous pour sûr plutôt qu'en jeu, où un honneur adverse peut les prendre.`, 1, 'sourced', 'regle.points');
   }
   for (const s of SUITS) {
     if (voided.includes(s)) continue;
@@ -134,4 +153,3 @@ export function suggestEcart(hand24: CardId[], contract: Contract): { cards: Car
   return { cards: sortHand(chosen), reasons };
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

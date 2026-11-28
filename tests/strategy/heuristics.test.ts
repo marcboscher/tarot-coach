@@ -46,6 +46,14 @@ describe('buildPlayCtx', () => {
     expect(buildPlayCtx(info(0, ['H02'], [{ seat: 2, card: 'H10' }, { seat: 3, card: 'H05' }])).partnerWinning).toBe(false);
   });
 
+  it('an Excuse lead then a real card: the real card sets the suit and the winner', () => {
+    const ctx = buildPlayCtx(info(3, ['H02', 'T05'], [{ seat: 1, card: 'EX' }, { seat: 2, card: 'H10' }]));
+    expect(ctx.seatPosition).toBe(2);
+    expect(ctx.legal).toEqual(['H02']);
+    expect(ctx.partnerWinning).toBe(true);
+    expect(buildPlayCtx(info(0, ['H02'], [{ seat: 1, card: 'EX' }, { seat: 2, card: 'H10' }])).partnerWinning).toBe(false);
+  });
+
   it('partnerWinning is false on an Excuse-only trick; leading gives position 0', () => {
     expect(buildPlayCtx(info(2, ['H02'], [{ seat: 1, card: 'EX' }])).partnerWinning).toBe(false);
     const lead = buildPlayCtx(info(1, ['H02', 'T05'], []));

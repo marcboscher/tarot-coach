@@ -3,7 +3,7 @@ import { POIGNEE, type PoigneeSize, availablePoignees } from '../engine/poignee'
 import { contractLabel } from '../engine/scoring';
 import type { InfoSet } from '../knowledge/infoset';
 import { BID_THRESHOLDS } from './bidding';
-import { frList, withArticle } from './ecartAdvice';
+import { frList, withArticle } from './fr';
 import { SUITS, SUIT_NAMES, handPoints } from './handEval';
 import type { Reason } from './types';
 

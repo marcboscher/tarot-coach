@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CardId, type Suit, isKing, isTrump, suitOf } from '../../src/engine/cards';
+import { type CardId, type Suit, isKing, isTrump, rankOf, suitOf } from '../../src/engine/cards';
 import { deal } from '../../src/engine/deal';
 import { ecartRules, validateEcart } from '../../src/engine/ecart';
 import { makeRng } from '../../src/engine/rng';
@@ -90,5 +90,54 @@ describe('suggestEcart', () => {
     const { cards, reasons } = suggestEcart(h, 'garde');
     expect(cards).toContain('D13');
     expect(reasons.find((r) => r.id === 'ECA-07')?.text).toContain('Dame de Carreau');
+  });
+
+  describe('fix round 1', () => {
+    /** Non-Roi suits left with a lone Dame or Cavalier whose lower cards went to the écart. */
+    const loneHonours = (h: CardId[], ecart: CardId[]) =>
+      SUITS.filter((s) => !h.includes(`${s}14`)).flatMap((s) => {
+        const kept = h.filter((c) => suitOf(c) === s && !ecart.includes(c));
+        const gone = h.filter((c) => suitOf(c) === s && ecart.includes(c));
+        return kept.length === 1 && rankOf(kept[0]) >= 12 && gone.some((c) => rankOf(c) < rankOf(kept[0])) ? kept : [];
+      });
+
+    it.each([1, 56])('seed %i does not end with a lone honour', (seed) => {
+      const h = hand24(seed);
+      expect(loneHonours(h, suggestEcart(h, 'garde').cards)).toEqual([]);
+    });
+
+    it('never leaves a lone Dame/Cavalier whose guards were discarded (seeds 1..500)', () => {
+      for (let seed = 1; seed <= 500; seed++) {
+        const h = hand24(seed);
+        expect(loneHonours(h, suggestEcart(h, 'garde').cards), `seed ${seed}`).toEqual([]);
+      }
+    });
+
+    it('two voids with 9 trumps: the limit reason says two, not one', () => {
+      const h = ['T21', 'T20', 'T18', 'T15', 'T12', 'T10', 'T08', 'T05', 'T02', 'EX', 'S07', 'H03', 'H04', 'C05', 'C06',
+        'D14', 'D13', 'D12', 'D11', 'D10', 'D09', 'D08', 'D07', 'D06'];
+      const { reasons } = suggestEcart(h, 'garde');
+      expect(reasons.filter((r) => r.id === 'ECA-02' && r.text.startsWith('Coupe'))).toHaveLength(2);
+      expect(reasons.some((r) => r.text.startsWith('Deux coupes'))).toBe(true);
+      expect(reasons.some((r) => /Une seule coupe|une seule coupe/.test(r.text))).toBe(false);
+    });
+
+    it('no void-limit reason when no further void was possible', () => {
+      const h = ['T21', 'T20', 'T18', 'T15', 'T12', 'T10', 'T08', 'T05', 'T02', 'EX', 'S07', 'S03',
+        'H14', 'H10', 'H06', 'H04', 'D14', 'D12', 'D09', 'D05', 'D02', 'C10', 'C08', 'C04'];
+      const { reasons } = suggestEcart(h, 'garde');
+      expect(reasons.some((r) => ['ECA-03', 'ECA-09', 'MIS-03'].includes(r.id))).toBe(false);
+    });
+
+    it('an honour banked by a void is not called badly guarded', () => {
+      // 9 trumps, no Petit: Pique (Dame + 3) is voided.
+      const h = ['T21', 'T20', 'T18', 'T15', 'T12', 'T10', 'T08', 'T05', 'T02', 'EX', 'S13', 'S03',
+        'H14', 'H10', 'H06', 'H04', 'D14', 'D12', 'D09', 'D05', 'D02', 'C14', 'C08', 'C04'];
+      const { cards, reasons } = suggestEcart(h, 'garde');
+      expect(cards).toContain('S13');
+      const r = reasons.filter((x) => x.id === 'ECA-07');
+      expect(r.some((x) => x.text.includes('Dame de Pique') && x.text.startsWith('En coupant'))).toBe(true);
+      expect(r.some((x) => x.text.includes('Dame de Pique') && x.text.includes('gardé'))).toBe(false);
+    });
   });
 });
