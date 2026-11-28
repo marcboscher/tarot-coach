@@ -119,11 +119,28 @@ describe('advise', () => {
 
   it('points line: the taker sees his écart points, a Garde Contre chien counts for the defence', () => {
     const tk = playInfo({ seat: 0, taker: 0, contract: 'garde', hand: ['T05'], myEcart: ['S13', 'S02', 'H03', 'H04', 'D05', 'D06'] });
-    expect(advise(tk).tracking.find((l) => l.startsWith('Points'))).toMatch(/^Points dans les plis : preneur 0 \+ écart 6, défense 0 ; vous visez environ 56/);
+    expect(advise(tk).tracking.find((l) => l.startsWith('Points'))).toMatch(/^Points dans les plis : preneur 0 \+ écart 6, défense 0 ; vous visez au plus 56/);
     const def = playInfo({ seat: 2, taker: 1, contract: 'garde', hand: ['T05'] });
     expect(advise(def).tracking.find((l) => l.startsWith('Points'))).toMatch(/preneur 0 \+ son écart, défense 0 ; le preneur vise/);
     const gc = playInfo({ seat: 2, taker: 1, contract: 'garde_contre', hand: ['T05'] });
     expect(advise(gc).tracking.find((l) => l.startsWith('Points'))).toMatch(/preneur 0, défense 0 \+ le chien ;/);
+  });
+
+  it("points line: the taker's target counts the 21 and the Excuse known in his hand (chien, poignée), not only won tricks", () => {
+    const line = (i: InfoSet) => advise(i).tracking.find((l) => l.startsWith('Points'))!;
+    // The 21 was in a Prise chien: it cannot be discarded nor captured, so the taker needs at most 51.
+    const def = { ...playInfo({ seat: 2, taker: 1, contract: 'prise', hand: ['T05', 'S01'] }), chienSeen: ['T21', 'S02', 'S03', 'H02', 'D02', 'C02'] };
+    expect(line(def)).toMatch(/le preneur vise au plus 51 \(1 oudler assuré\)/);
+    // The taker himself holds the 21 and the Excuse: 41 at most; the Petit, still out, keeps it open.
+    const tk = playInfo({ seat: 0, taker: 0, contract: 'garde', hand: ['T21', 'EX', 'T05'] });
+    expect(line(tk)).toMatch(/vous visez au plus 41 \(2 oudlers assurés\)/);
+    // A defender holding the 21 and the Excuse, the Petit already won by the taker: the target is exact.
+    const done = playInfo({
+      seat: 2, taker: 1, contract: 'garde', hand: ['T21', 'EX', 'S05'],
+      tricks: [{ leader: 1, cards: [{ seat: 1, card: 'T01' }, { seat: 2, card: 'T03' }, { seat: 3, card: 'T04' }, { seat: 0, card: 'T06' }], winner: 0 },
+        { leader: 0, cards: [], winner: null }],
+    });
+    expect(line(done)).toMatch(/le preneur vise 56 \(aucun oudler assuré pour l'instant\)/);
   });
 
   it('void line: "Vous n\'avez plus" when another seat is coached', () => {

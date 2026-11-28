@@ -715,9 +715,10 @@ const MIS_07: Heuristic = {
     const s = suitOf(card) as Suit;
     if (seat === 'devant' || !unopened(ctx, s)) return null;
     if (!mis07Suit(ctx, s)) return null;
-    // Only relative to a better lead: a suit MIS-07 does not target and DEF-13 does not forbid. Without one
-    // (e.g. every suit honour-less and unopened), there is nothing better to open (DEF-10 then).
-    const better = [...sideSuits(ctx).entries()].some(([x, cs]) => !mis07Suit(ctx, x) && cs.some((c) => (DEF_13.score(ctx, c)?.weight ?? 0) >= 0));
+    // Only relative to a better lead: a suit MIS-07 does not target with a card no other negative lead rule
+    // discourages. Without one (e.g. every suit honour-less and unopened), there is nothing better to open (DEF-10 then).
+    const others = DISCOURAGING.filter((h) => h !== MIS_07);
+    const better = [...sideSuits(ctx).entries()].some(([x, cs]) => !mis07Suit(ctx, x) && cs.some((c) => others.every((h) => (h.score(ctx, c)?.weight ?? 0) >= 0)));
     if (!better) return null;
     const after = seat === 'fond' ? 'jouera en dernier' : 'jouera après vous';
     return reason(this, `Vous êtes ${SEAT_TEXT[seat]} : n'ouvrez pas ${SUIT_NAMES[s]}, où vous n'avez ni Roi ni Dame. Le preneur ${after} et ferait ses honneurs intermédiaires ; laissez le joueur devant le preneur ouvrir les couleurs.`, -8);

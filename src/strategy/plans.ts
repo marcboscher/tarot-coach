@@ -1,4 +1,4 @@
-import { type CardId, type Suit, isOudler, isTrump, rankOf } from '../engine/cards';
+import { type CardId, type Suit, isOudler, isTrump, rankOf, suitOf } from '../engine/cards';
 import { contractLabel } from '../engine/scoring';
 import type { InfoSet } from '../knowledge/infoset';
 import { bidAdvice } from './bidding';
@@ -128,11 +128,22 @@ export interface TakerCtx {
   poignee: boolean;
 }
 
-/** Near-perfect hand (T10) `[OWN]` test: 11+ trumps with 21-20-19-18 (or 12+ trumps with the 21 and the 20), every side suit void or headed by its King. */
+/**
+ * Near-perfect hand (T10) `[OWN]` test: 11+ trumps with 21-20-19-18 (or 12+ trumps with the 21 and the 20), every
+ * side suit void or headed by its King, and at most one side card outside the King-down sequences (two with 12+
+ * trumps): with more possible losers, TKR-17's "no loser" condition is out of reach.
+ */
 function nearPerfect(hand: readonly CardId[], f: PlanFeatures): boolean {
   const has = (r: number) => hand.includes(`T${r}`);
   const topTrumpsOk = has(21) && has(20) && ((has(19) && has(18)) || f.T >= 12);
-  return f.T >= 11 && topTrumpsOk && SUITS.every((s) => f.voids.includes(s) || f.kings.includes(s));
+  if (f.T < 11 || !topTrumpsOk || !SUITS.every((s) => f.voids.includes(s) || f.kings.includes(s))) return false;
+  const losers = SUITS.reduce((n, s) => {
+    const ranks = hand.filter((c) => suitOf(c) === s).map(rankOf).sort((a, b) => b - a);
+    let top = 0;
+    while (top < ranks.length && ranks[top] === 14 - top) top++;
+    return n + ranks.length - top;
+  }, 0);
+  return losers <= (f.T >= 12 ? 2 : 1);
 }
 
 export function takerPlan(hand: readonly CardId[], ctx: TakerCtx): Built {
@@ -246,7 +257,10 @@ export function defenderPlan(hand: readonly CardId[], ctx: DefenderCtx): Built {
 
   if (poignee) {
     const { b, say } = builder('D7', 'Poignée du preneur');
-    say('DEF-61', `Le preneur a montré ${poignee.cards.length} atouts : arrêtez de jouer atout et notez les gros atouts qui manquent.`, 'sourced', 'regle.poignee');
+    // Against a double or triple poignée, KB DEF-63 leaves trump leads open: no blanket "stop trumps" then.
+    say('DEF-61', poignee.size === 'simple'
+      ? `Le preneur a montré ${poignee.cards.length} atouts : arrêtez de jouer atout et notez les gros atouts qui manquent.`
+      : `Le preneur a montré ${poignee.cards.length} atouts : notez les gros atouts qui manquent, vous connaissez presque tout son atout.`, 'sourced', 'regle.poignee');
     say('DEF-48', 'Défaussez vos points le plus tôt possible : ses atouts gagneront les derniers plis.');
     if (poignee.size !== 'simple') say('DEF-63', 'Contre une poignée double ou triple, le faire couper marche rarement : s\'il ne tire pas atout, rejouer atout peut être meilleur.');
     else if (f.hasExcuse) say('D7', 'Gardez l\'Excuse pour un pli où vous ne voulez pas lui donner de points.');
@@ -265,9 +279,12 @@ export function defenderPlan(hand: readonly CardId[], ctx: DefenderCtx): Built {
     if (f.big > 0) say('DEF-24', 'Si un partenaire a de gros atouts derrière le preneur, jouez dans la coupe du preneur : c\'est le 2 pour 1.');
     return b;
   }
-  if (f.hasPetit && f.T <= 4) {
-    const { b, say } = builder('D3', 'Petit à protéger, peu d\'atouts');
-    say('DEF-55', `${petitEscort(f.T)} : comptez sur vos partenaires pour le sauver.`, 'sourced', 'regle.petit-au-bout');
+  // D4 needs 5+ trumps with two big ones (KB §6.2); a longer but low holding cannot defend the Petit alone either (D3).
+  if (f.hasPetit && (f.T <= 4 || f.big < 2)) {
+    const { b, say } = builder('D3', f.T <= 4 ? 'Petit à protéger, peu d\'atouts' : 'Petit à protéger, atouts trop bas');
+    say('DEF-55', f.T <= 4
+      ? `${petitEscort(f.T)} : comptez sur vos partenaires pour le sauver.`
+      : `${f.T} atouts mais ${f.big === 0 ? 'aucun gros' : 'un seul gros'} (16 à 21) : trop bas pour défendre le Petit seul, comptez sur vos partenaires pour le sauver.`, 'sourced', 'regle.petit-au-bout');
     if (f.T >= 2) say('DEF-35', 'Signalez-le : au premier tour d\'atout, jouez votre plus gros atout (signal discuté).', 'disputed');
     else if (f.hasExcuse) say('DEF-35', 'Signalez-le en jouant l\'Excuse au premier tour d\'atout (signal discuté).', 'disputed');
     say('DEF-57', short.length > 0 ? `Jouez dans la coupe du preneur et n'entamez pas vos couleurs courtes (${suitNames(short)}).` : 'Jouez dans la coupe du preneur : chaque coupe lui coûte un atout.');

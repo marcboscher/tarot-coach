@@ -1,10 +1,10 @@
 import { type CardId, type Suit, isTrump, rankOf, suitOf } from '../engine/cards';
 import { POIGNEE, type PoigneeSize, availablePoignees } from '../engine/poignee';
-import { contractLabel } from '../engine/scoring';
+import { type Contract, contractLabel } from '../engine/scoring';
 import type { InfoSet } from '../knowledge/infoset';
-import { BID_THRESHOLDS } from './bidding';
+import { bidAdvice } from './bidding';
 import { frList, withArticle } from './fr';
-import { SUITS, SUIT_NAMES, handPoints } from './handEval';
+import { SUITS, SUIT_NAMES } from './handEval';
 import type { Reason } from './types';
 
 // Poignée (KB TKR-16, MIS-14) and chelem (TKR-17, TKR-18) advice, before the first card.
@@ -41,6 +41,18 @@ function poigneeCards(hand: readonly CardId[], size: PoigneeSize): { cards: Card
   };
 }
 
+/**
+ * The taker's hand counted as for the bid (Scale A plus the bidding adjustments, KB §2), with the bids made before
+ * his own as context. The disputed BID-02 policy is not a count of the hand and is left out, as in the bid advice.
+ */
+function contractCount(info: InfoSet, contract: Contract): { score: number; counted: number; threshold: number } {
+  const mine = info.bids.findIndex((b) => b.seat === info.seat && b.bid === contract);
+  const before = mine < 0 ? [] : info.bids.slice(0, mine);
+  const row = bidAdvice({ ...info, bids: before, phase: 'bidding' }).options.find((o) => o.bid === contract)!;
+  const counted = row.score + row.adjustments.filter((r) => r.id !== 'BID-02').reduce((sum, r) => sum + r.weight, 0);
+  return { score: row.score, counted, threshold: row.threshold };
+}
+
 export function poigneeAdvice(info: InfoSet): { declare: boolean; size?: PoigneeSize; cards?: CardId[]; reasons: Reason[] } {
   const hand = info.hand;
   const nTrumps = hand.filter(isTrump).length;
@@ -54,16 +66,14 @@ export function poigneeAdvice(info: InfoSet): { declare: boolean; size?: Poignee
   const reasons: Reason[] = [];
 
   if (info.seat === info.taker && info.contract) {
-    const shaped = info.contract === 'garde_sans' || info.contract === 'garde_contre';
-    const hp = handPoints(hand);
-    const score = shaped ? hp.withShape : hp.total;
-    const threshold = BID_THRESHOLDS[info.contract];
+    const { score, counted, threshold } = contractCount(info, info.contract);
     const label = contractLabel(info.contract);
-    if (score < threshold) {
-      reasons.push(reason('MIS-14', `Votre main vaut ${score} points pour un seuil de ${threshold} : la ${label} est incertaine. La prime de ${bonus} points va au camp gagnant, et montrer vos ${count} atouts renseigne la défense : ne montrez pas.`, -1, 'sourced', 'regle.poignee'));
+    const shown = counted !== score ? `${score} points (${counted} après ajustements)` : `${score} points`;
+    if (counted < threshold) {
+      reasons.push(reason('MIS-14', `Votre main vaut ${shown} pour un seuil de ${threshold} : la ${label} est incertaine. La prime de ${bonus} points va au camp gagnant, et montrer vos ${count} atouts renseigne la défense : ne montrez pas.`, -1, 'sourced', 'regle.poignee'));
       return { declare: false, reasons };
     }
-    reasons.push(reason('TKR-16', `Votre ${label} est solide (main à ${score} points pour un seuil de ${threshold}) : montrez une poignée ${size}, ${bonus} points de plus pour le camp gagnant, sans multiplicateur.`, 1, 'sourced', 'regle.poignee'));
+    reasons.push(reason('TKR-16', `Votre ${label} est solide (main à ${shown} pour un seuil de ${threshold}) : montrez une poignée ${size}, ${bonus} points de plus pour le camp gagnant, sans multiplicateur.`, 1, 'sourced', 'regle.poignee'));
   } else {
     if (nTrumps < DEFENSE_MIN_TRUMPS) {
       reasons.push(reason('MIS-14', `En défense, la prime de ${bonus} points va au camp gagnant, souvent le preneur, et montrer ${count} atouts lui dit où ils sont : gardez votre poignée cachée.`, -1, 'sourced', 'regle.poignee'));

@@ -137,15 +137,17 @@ function voidLine(info: InfoSet, inf: Inferences): string | null {
   return parts.length > 0 ? `${parts.join(' ; ')}.` : null;
 }
 
-/** Points won so far, and the taker's target from the oudlers already in his tricks ("environ" while some are still out). */
+/**
+ * Points won so far, and the taker's target from the oudlers sure to end in his pile ("au plus" while the fate of
+ * some oudler is still open).
+ */
 function pointsLine(info: InfoSet, inf: Inferences): string {
   const { taker, defense } = inf.pointsWon;
-  const oudlers = takerOudlers(info);
-  const decided = ['EX', 'T01', 'T21'].filter((c) => inf.played.has(c)).length === 3;
-  const target = NEEDED[oudlers];
+  const { sure, decided } = takerOudlers(info, inf);
+  const target = NEEDED[sure];
   const who = info.seat === info.taker ? 'vous visez' : 'le preneur vise';
-  const count = oudlers === 0 ? "aucun oudler pris pour l'instant" : `${oudlers} oudler${oudlers > 1 ? 's' : ''} pris pour l'instant`;
-  return `Points dans les plis : preneur ${fmt(taker)}${besideTaker(info)}, défense ${fmt(defense)}${besideDefense(info)} ; ${who} ${decided ? '' : 'environ '}${target} (${count}).`;
+  const count = sure === 0 ? "aucun oudler assuré pour l'instant" : `${sure} oudler${sure > 1 ? 's' : ''} assuré${sure > 1 ? 's' : ''}`;
+  return `Points dans les plis : preneur ${fmt(taker)}${besideTaker(info)}, défense ${fmt(defense)}${besideDefense(info)} ; ${who} ${decided ? '' : 'au plus '}${target} (${count}).`;
 }
 
 /** What the taker's camp gets besides his tricks: his écart (its points, for the taker himself) or the Garde Sans chien. */
@@ -160,9 +162,14 @@ function besideDefense(info: InfoSet): string {
   return info.contract === 'garde_contre' ? ' + le chien' : '';
 }
 
-/** Oudlers already in the taker's tricks. */
-function takerOudlers(info: InfoSet): number {
-  let n = 0;
+/**
+ * Oudlers sure to end in the taker's pile: those already in his tricks, plus the 21 and the Excuse known to be in
+ * his hand (my own hand when I am the taker; a seen chien or a poignée otherwise) — neither can be captured.
+ * The Petit counts only once won. `decided`: the final side of all three oudlers is known.
+ */
+function takerOudlers(info: InfoSet, inf: Inferences): { sure: number; decided: boolean } {
+  let sure = 0;
+  let known = 0;
   info.tricks.forEach((t, i) => {
     if (t.winner === null) return;
     for (const p of t.cards) {
@@ -170,10 +177,18 @@ function takerOudlers(info: InfoSet): number {
       // The Excuse stays with its owner, except on the last trick where it goes to the winner (unless a chelem is under way).
       const owner = p.card === 'EX' && (i < LAST_TRICK || chelemInProgress(info, t.cards));
       const side = owner ? p.seat : t.winner;
-      if (side === info.taker) n++;
+      known++;
+      if (side === info.taker) sure++;
     }
   });
-  return n;
+  for (const c of ['T21', 'EX']) {
+    if (inf.played.has(c)) continue;
+    const holder = info.hand.includes(c) ? info.seat : inf.knownHolders[c];
+    if (holder === undefined) continue;
+    known++;
+    if (holder === info.taker) sure++;
+  }
+  return { sure, decided: known === 3 };
 }
 
 function fmt(n: number): string {

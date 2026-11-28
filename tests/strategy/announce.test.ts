@@ -65,6 +65,14 @@ describe('poigneeAdvice', () => {
     expect(a.reasons.some((r) => r.id === 'MIS-14')).toBe(true);
   });
 
+  it('judges the contract on the adjusted count, as the bid advice does (no long suit: BID-04)', () => {
+    // 57 points on the Scale A count, but no 5-card suit (−2): 55 for a Garde threshold of 56.
+    const hand = ['T21', 'T10', 'T09', 'T08', 'T07', 'T06', 'T05', 'T04', 'T03', 'T02', 'EX', 'S14', 'S13', 'S12', 'H14', 'H03', 'D05', 'C06'];
+    const a = poigneeAdvice(info(hand));
+    expect(a.declare).toBe(false);
+    expect(a.reasons.find((r) => r.id === 'MIS-14')!.text).toMatch(/57 points \(55 après ajustements\) pour un seuil de 56/);
+  });
+
   it('a defender with 11 trumps does not declare; with 13 he does', () => {
     expect(poigneeAdvice(info(ELEVEN, 1)).declare).toBe(false);
     const thirteen = ['T21', 'T20', 'T19', 'T18', 'T17', 'T15', 'T13', 'T11', 'T10', 'T08', 'T05', 'T03', 'T02', 'H14', 'H13', 'S05', 'D04', 'C02'];

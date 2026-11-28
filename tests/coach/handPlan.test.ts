@@ -136,6 +136,33 @@ describe('handPlan: one hand per KB §6 template', () => {
   for (const [profile, hand] of defence) {
     it(`defender ${profile}`, () => expect(handPlan(playing(hand, { taker: 1 })).profile).toBe(profile));
   }
+  it('T10 needs no more than one side loser with 11 trumps (two with 12+)', () => {
+    // 11 trumps with 21-20-19-18 and a Roi in every suit, but 4 side cards below the Rois: not near-perfect.
+    const loose = H('T21 T20 T19 T18 T16 T14 T12 T10 T08 T06 T04 S14 S03 S02 H14 H05 D14 D06');
+    expect(handPlan(playing(loose)).profile).not.toBe('T10');
+    const tight = H('T21 T20 T19 T18 T16 T14 T12 T10 T08 T06 T04 S14 S13 S12 H14 H13 D14 D06');
+    expect(handPlan(playing(tight)).profile).toBe('T10');
+  });
+
+  it('D4 needs two big trumps: 6 low trumps with the Petit is D3 (rely on partners)', () => {
+    const low = H('T01 T13 T11 T09 T06 T03 S10 S08 S06 H09 H07 H05 D10 D08 D06 C10 C08 C06');
+    const p = handPlan(playing(low, { taker: 1 }));
+    expect(p.profile).toBe('D3');
+    expect(p.title).toBe('Petit à protéger, atouts trop bas');
+    expect(p.plan.join(' ')).toMatch(/6 atouts mais aucun gros/);
+  });
+
+  it('D7 against a double poignée does not say "stop trumps" next to DEF-63', () => {
+    const cards = H('T21 T20 T19 T18 T17 T16 T15 T14 T13 T12 T11 T10 T09');
+    const p = handPlan(playing(DEF_HAND, { taker: 1, contract: 'garde_sans', poignees: [{ seat: 1, size: 'double', cards }] }));
+    expect(p.profile).toBe('D7');
+    const text = p.plan.join(' ');
+    expect(text).not.toMatch(/arrêtez de jouer atout/);
+    expect(text).toMatch(/rejouer atout peut être meilleur/);
+    const simple = handPlan(playing(DEF_HAND, { taker: 1, contract: 'garde_sans', poignees: [{ seat: 1, size: 'simple', cards: cards.slice(0, 10) }] }));
+    expect(simple.plan.join(' ')).toMatch(/arrêtez de jouer atout/);
+  });
+
   it('defender D7, D8, D9 (chien and poignée)', () => {
     const poignee = { seat: 1, size: 'simple' as const, cards: H('T21 T19 T18 T17 T15 T14 T13 T12 T10 T09') };
     expect(handPlan(playing(DEF_HAND, { taker: 1, contract: 'garde_sans', poignees: [poignee] })).profile).toBe('D7');

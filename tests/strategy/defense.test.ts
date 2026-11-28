@@ -423,6 +423,17 @@ describe('review fixes (round 1)', () => {
     }
   });
 
+  it('MIS-07 needs a better lead no rule discourages: a Roi suit the taker led (DEF-19) is not one', () => {
+    // Fond (taker 3); my Roi-4th de Cœur suit was opened by the taker; 6 trumps, so DEF-13 allows Roi 4th.
+    const ctx = buildCtx({
+      seat: 0, taker: 3, emptyTricks: 1,
+      completed: [[{ seat: 3, card: 'H05' }, { seat: 0, card: 'H03' }, { seat: 1, card: 'H07' }, { seat: 2, card: 'H10' }]],
+      hand: ['H14', 'H09', 'H06', 'H02', 'S08', 'S05', 'S02', 'D07', 'D04', 'C09', 'C06', 'T04', 'T08', 'T10', 'T12', 'T15', 'T17'],
+    });
+    expect(reasonOf(ctx, 'H09', 'DEF-19')!.weight).toBeLessThan(0);
+    for (const c of ['S08', 'D07', 'C09']) expect(reasonIds(ctx, c)).not.toContain('MIS-07');
+  });
+
   it('MIS-07 still applies when a suit with a Roi or Dame offers a better lead', () => {
     expect(reasonIds(fondFirstLead(), 'S07')).toContain('MIS-07');
   });
