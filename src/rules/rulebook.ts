@@ -101,9 +101,9 @@ Sur une Garde Contre, le chien n'est pas montré non plus, mais ses points revie
   {
     id: 'regle.ecart',
     title: "L'écart",
-    body: `Le preneur écarte **6 cartes** face cachée pour revenir à 18. Ces cartes comptent dans son tas final.
+    body: `L'écart ne concerne que la **Prise** et la **Garde**. Le preneur écarte **6 cartes** face cachée pour revenir à 18. Ces cartes comptent dans son tas final.
 
-Il est interdit d'écarter un **Roi**, un **bout** ou l'Excuse.
+Il est interdit d'écarter un **Roi** ou un **bout** (Petit, 21, Excuse).
 
 On n'écarte un **atout** que si c'est obligatoire, c'est-à-dire quand il n'y a pas assez d'autres cartes à écarter. Dans ce cas, les atouts écartés sont **montrés** aux défenseurs.
 
@@ -150,7 +150,7 @@ Cette carte ne peut pas remporter le pli. Choisissez-la avec soin : elle renseig
 
 Si l'Excuse est jouée en premier, c'est la carte suivante qui fixe la couleur demandée.
 
-Elle **reste dans le camp de son propriétaire** : il la reprend dans son tas et donne en échange une carte à 0,5 point au vainqueur du pli. S'il n'a encore remporté aucun pli, l'échange se fait dès que possible.
+Elle **reste dans le camp de son propriétaire** : il la reprend dans son tas et donne en échange une carte à 0,5 point au vainqueur du pli. Si son camp n'a encore remporté aucun pli, l'échange se fait dès que possible.
 
 **Excuse au dernier pli** : elle change de camp et va au camp qui remporte ce pli, **sauf pendant un chelem**.`,
   },
@@ -162,7 +162,7 @@ Elle **reste dans le camp de son propriétaire** : il la reprend dans son tas et
 - **Double** : 13 atouts, bonus de **30** points
 - **Triple** : 15 atouts, bonus de **40** points
 
-Avec 11, 12, 14 ou 16 atouts, **vous choisissez lesquels montrer**, pour en montrer exactement 10, 13 ou 15.
+Avec plus d'atouts que le palier (11 ou 12, 14, 16, 17 ou 18), **vous choisissez lesquels montrer**, pour en montrer exactement 10, 13 ou 15.
 
 L'**Excuse** peut remplacer un atout, mais la montrer revient à dire que vous n'avez pas d'autre atout : elle ne peut être montrée que si **tous vos atouts le sont aussi**.
 
@@ -198,6 +198,8 @@ Pendant un chelem où le preneur garde l'Excuse pour le dernier pli, le Petit co
 
 Les cartes se comptent par paires (une figure avec une petite carte), ce qui donne toujours un total entier : aucun arrondi n'est nécessaire.
 
+Sur une Garde Sans, les points du chien comptent pour le preneur ; sur une Garde Contre, ils comptent pour les défenseurs.
+
 Le total du jeu est de 91 points ; les défenseurs ont donc 91 moins les points du preneur.`,
   },
   {
@@ -211,21 +213,26 @@ Le total du jeu est de 91 points ; les défenseurs ont donc 91 moins les points 
 
 Atteindre **exactement** ce total suffit : le contrat est rempli avec un écart de 0.
 
+Si le preneur a moins de points que ce total, le contrat est **chuté**.
+
 L'**écart** est la différence, en valeur absolue, entre les points du preneur et ce total.`,
   },
   {
     id: 'regle.score',
     title: 'Le score',
-    body: `Score de base de la donne, par défenseur :
+    body: `Formule générale, par défenseur :
 
 **(25 + écart + Petit au bout) × multiplicateur + poignée + chelem**
 
-- Le score de base (25 + écart) est **positif** si le contrat est rempli, **négatif** s'il est chuté (le Petit au bout et le chelem ont leur propre signe).
-- Le multiplicateur vaut 1, 2, 4 ou 6 selon le contrat.
-- Le Petit au bout vaut +10 pour le preneur, −10 s'il revient aux défenseurs, avant multiplication, **quel que soit le résultat de la donne**.
-- La poignée et le chelem ne sont pas multipliés. La poignée va au camp gagnant.
+Lue avec les signes :
+- **(25 + écart) × multiplicateur** : positif si le contrat est rempli, négatif s'il est chuté.
+- **Petit au bout** : ±10 × multiplicateur, pour le camp qui le réalise (+ pour le preneur, − pour les défenseurs), **quel que soit le résultat de la donne**.
+- **Poignée** : 20, 30 ou 40, non multipliée, pour le **camp qui gagne la donne** : elle joue donc contre le preneur si son contrat chute.
+- **Chelem** : +400, +200 ou −200 comme indiqué plus haut, non multipliés.
 
-Le preneur marque **3 fois** ce score, et chaque défenseur marque l'opposé : le total des scores est toujours nul.`,
+Le preneur marque **3 fois** ce score, et chaque défenseur marque l'opposé : le total des scores est toujours nul.
+
+**Exemple officiel** : Prise chutée de 7, avec une poignée simple et le Petit au bout réalisé par le preneur. Chaque défenseur reçoit 25 + 7 + 20 − 10 = **42 points** et le preneur perd **126** points.`,
   },
 ];
 
