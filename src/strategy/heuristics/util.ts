@@ -170,8 +170,16 @@ export function chelemInProgress(ctx: PlayCtx): boolean {
 export interface OppTrumps {
   /** Unseen trumps that some opponent may actually hold (voids, ceilings and known holders respected). */
   n: number;
-  /** False when some of those may instead be in an unseen chien (Garde Sans / Garde Contre): `n` is then a maximum. */
+  /** True when every one of those `n` trumps is certainly in an opponent's hand; otherwise `n` is a maximum. */
   exact: boolean;
+  /**
+   * Where else those trumps may be: 'partners' (defender view: the other two defenders' hands) and/or
+   * 'chien' (Garde Sans / Garde Contre: the chien was never seen). On a Prise/Garde the chien was shown to
+   * everyone and the écart can only hold shown trumps, so no trump is ever "maybe in the chien" then.
+   */
+  alsoIn: ('partners' | 'chien')[];
+  /** Who the opponents are, for texts: "la défense" (taker view) or "le preneur" (defender view). */
+  subject: string;
   /** Opponents who may still hold a trump. */
   holders: number[];
   /** Balanced estimate of one holder's trumps: ceil(n / holders). 0 when nobody can hold one. */
@@ -183,10 +191,21 @@ export function oppTrumps(ctx: PlayCtx): OppTrumps {
   const trumps = ctx.inf.unseen.filter(isTrump);
   const held = trumps.filter((c) => opps.some((o) => mayHoldTrump(ctx, o, c)));
   const holders = opps.filter((o) => held.some((c) => mayHoldTrump(ctx, o, c)));
-  const chienHidden = ctx.info.contract === 'garde_sans' || ctx.info.contract === 'garde_contre';
-  // From the taker's seat with the chien seen, every unseen card is in a defender's hand.
-  const exact = ctx.role === 'taker' && !chienHidden;
-  return { n: held.length, exact, holders, perHolder: holders.length === 0 ? 0 : Math.ceil(held.length / holders.length) };
+  const alsoIn: OppTrumps['alsoIn'] = [];
+  if (ctx.role === 'defense') {
+    // From a defender the only opponent is the taker; my partners may hold some of these trumps.
+    const partners = [0, 1, 2, 3].filter((s) => s !== ctx.info.seat && s !== ctx.info.taker);
+    if (held.some((c) => partners.some((p) => mayHoldTrump(ctx, p, c)))) alsoIn.push('partners');
+  }
+  if (ctx.info.contract === 'garde_sans' || ctx.info.contract === 'garde_contre') alsoIn.push('chien');
+  return {
+    n: held.length,
+    exact: alsoIn.length === 0,
+    alsoIn,
+    subject: ctx.role === 'taker' ? 'la défense' : 'le preneur',
+    holders,
+    perHolder: holders.length === 0 ? 0 : Math.ceil(held.length / holders.length),
+  };
 }
 
 function mayHoldTrump(ctx: PlayCtx, seat: number, c: CardId): boolean {
@@ -195,8 +214,15 @@ function mayHoldTrump(ctx: PlayCtx, seat: number, c: CardId): boolean {
   return (ceiling === null || rankOf(c) <= ceiling) && couldHold(ctx, seat, c);
 }
 
-/** "la défense a encore 5 atouts" / "la défense a au plus 5 atouts (d'autres sont peut-être au chien)". */
-export function oppTrumpsText(t: OppTrumps, who = 'la défense'): string {
+/**
+ * "la défense a encore 5 atouts" / "la défense a au plus 5 atouts (d'autres sont peut-être au chien)" (taker view);
+ * "le preneur a au plus 5 atouts (certains sont peut-être chez vos partenaires)" (defender view).
+ */
+export function oppTrumpsText(t: OppTrumps, who = t.subject): string {
   if (t.n === 0) return `${who} n'a plus d'atout`;
-  return t.exact ? `${who} a encore ${plural(t.n, 'atout')}` : `${who} a au plus ${plural(t.n, 'atout')} (d'autres sont peut-être au chien)`;
+  if (t.exact) return `${who} a encore ${plural(t.n, 'atout')}`;
+  const where = t.alsoIn.includes('partners')
+    ? `certains sont peut-être chez vos partenaires${t.alsoIn.includes('chien') ? ' ou au chien' : ''}`
+    : "d'autres sont peut-être au chien";
+  return `${who} a au plus ${plural(t.n, 'atout')} (${where})`;
 }

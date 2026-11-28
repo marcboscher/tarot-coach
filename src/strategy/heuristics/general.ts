@@ -62,7 +62,8 @@ const GEN_05: Heuristic = {
     if (card === 'EX') return null;
     const wins = winsNow(ctx, card);
     if (ctx.partnerWinning) {
-      if (wins && isTrump(card) && ctx.seatPosition === 3) {
+      // Only when a card that does not over-ruff is legal: the rules may force me over my partner.
+      if (wins && isTrump(card) && ctx.seatPosition === 3 && ctx.legal.some((c) => !winsNow(ctx, c))) {
         return reason(this, `Votre partenaire gagne déjà ce pli : ne gaspillez pas ${withArticle(card)} à le surcouper.`, -10);
       }
       return null; // Charging a partner's trick is defence play (DEF-47).
