@@ -33,3 +33,10 @@ for (const { file, size, cardFraction } of ICONS) {
     .toFile(join(OUT, file));
   console.log('wrote', file);
 }
+
+// Browser-tab icons: rendered from the simple vector favicon (the card art is unreadable at 16–32 px).
+const FAVICON = join(ROOT, 'public', 'favicon.svg');
+for (const size of [16, 32, 48]) {
+  await sharp(FAVICON, { density: 384 }).resize(size, size).png().toFile(join(OUT, `favicon-${size}.png`));
+  console.log('wrote', `favicon-${size}.png`);
+}
