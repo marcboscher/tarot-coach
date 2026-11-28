@@ -3,6 +3,7 @@ import type { Bid } from '../engine/game';
 import { type Contract, MULT, contractLabel } from '../engine/scoring';
 import type { InfoSet } from '../knowledge/infoset';
 import { SUITS, SUIT_NAMES, handPoints, suitLength } from './handEval';
+import { frList } from './fr';
 import type { Reason } from './types';
 
 // Bidding advice from Scale A (strategy KB §2.1) plus the qualitative heuristics BID-02…BID-17 and MIS-01/02 (§2.2, §7).
@@ -28,6 +29,8 @@ export interface BidOption {
   /** The bid's Scale A threshold; for Passe, the Prise threshold (pass below it). */
   threshold: number;
   reasons: Reason[];
+  /** The point adjustments among `reasons` (same objects), in order; their weights sum to `adjusted − score`. */
+  adjustments: Reason[];
 }
 
 export interface BidAdvice {
@@ -62,6 +65,8 @@ function trumpsPhrase(n: number, big: number): string {
   return big > 0 ? `${pl(n, 'atout')} dont ${big} gros (16–21)` : `${pl(n, 'atout')}, aucun gros (16–21)`;
 }
 
+const playable = (r: BidOption | null): boolean => r !== null && r.verdict !== 'déconseillé' && r.verdict !== 'impossible';
+
 function lower(v: Verdict): Verdict {
   return v === 'recommandé' ? 'limite' : v === 'limite' ? 'déconseillé' : v;
 }
@@ -91,6 +96,14 @@ function handFacts(hand: readonly CardId[]) {
   return { nTrumps: trumps.length, bigTrumps, oudlers, hasPetit, kings, voids, longSuits, controls, hardControls, chienTrumps, chienPoints };
 }
 
+/** The risk behind each hard red flag, for the BID-01 conclusion ("à cause du …"). */
+const RISK: Record<string, string> = {
+  'BID-05': 'du Petit mal protégé',
+  'MIS-02': "d'un chien qui ne le protégera pas",
+  'BID-11': "du Petit qui n'est pas à l'abri",
+  'BID-13': "du doute entre deux niveaux",
+};
+
 const CONTROLS_NEEDED = [3, 3, 2, 1];
 /** Points per missing suit control (BID-07). */
 const CONTROL_PENALTY = 2;
@@ -107,7 +120,7 @@ export function bidAdvice(info: InfoSet): BidAdvice {
   const lastAfterPasses = info.bids.length === 3 && priorBids.length === 0;
   const longName = f.longSuits.length > 0 ? SUIT_NAMES[f.longSuits[0]] : '';
 
-  let gardeAdjusted: number | null = null;
+  let gardeRow: BidOption | null = null;
   const rows: BidOption[] = CONTRACTS.map((c, i) => {
     const label = contractLabel(c);
     const threshold = BID_THRESHOLDS[c];
@@ -116,7 +129,7 @@ export function bidAdvice(info: InfoSet): BidAdvice {
     const mult = MULT[c];
     const row: BidOption = {
       bid: c, verdict: 'impossible', mult, chien: CHIEN[c], vsPrevious: VS_PREVIOUS[c],
-      stakeMin: 25 * mult, petitAuBoutValue: 10 * mult, score, adjusted: score, threshold, reasons: [],
+      stakeMin: 25 * mult, petitAuBoutValue: 10 * mult, score, adjusted: score, threshold, reasons: [], adjustments: [],
     };
     const add = (id: string, text: string, weight: number, confidence: Reason['confidence'] = 'sourced', rule?: Reason['rule']) =>
       row.reasons.push(rule ? { id, text, rule, weight, confidence } : { id, text, weight, confidence });
@@ -144,7 +157,7 @@ export function bidAdvice(info: InfoSet): BidAdvice {
     if (controls < needed) {
       const how = shaped ? 'Roi ou coupe' : 'Roi, coupe ou courte couleur que l\'écart peut vider';
       // Counting a short suit as a control (the écart can clear it) is our own reading of BID-07.
-      adjust('BID-07', `${f.oudlers === 0 ? 'Sans bout' : `Avec ${pl(f.oudlers, 'bout')}`}, il faut tenir ${needed} couleurs (${how}) ; vous n'en tenez que ${controls}`, -CONTROL_PENALTY * (needed - controls), shaped ? 'sourced' : 'own', 'regle.points');
+      adjust('BID-07', `${f.oudlers === 0 ? 'Sans bout' : `Avec ${pl(f.oudlers, 'bout')}`}, il faut tenir ${needed} couleurs (${how}) ; ${controls === 0 ? "vous n'en tenez aucune" : `vous n'en tenez que ${controls}`}`, -CONTROL_PENALTY * (needed - controls), shaped ? 'sourced' : 'own', 'regle.points');
     }
     if (f.oudlers === 3 && !weakPetit && (f.nTrumps < 7 || f.bigTrumps < 2)) {
       adjust('BID-06', `Vous avez les trois bouts mais seulement ${trumpsPhrase(f.nTrumps, f.bigTrumps)} : comptez sur la perte du Petit, et l'objectif passerait de 36 à 41 points`, -5, 'sourced', 'regle.points');
@@ -174,15 +187,18 @@ export function bidAdvice(info: InfoSet): BidAdvice {
     }
     const adjusted = score + adjustments.reduce((s, r) => s + r.weight, 0);
     row.adjusted = adjusted;
-    if (c === 'garde') gardeAdjusted = adjusted;
+    row.adjustments = adjustments;
+    if (c === 'garde') gardeRow = row;
 
     // BID-01: the (adjusted) Scale A count against the threshold; its conclusion is written once the final verdict is known.
     const base0 = baseVerdict(adjusted, threshold);
     // A verdict reached only through the disputed BID-02 stays 'limite'.
     const base: Verdict = reach && base0 === 'recommandé' ? 'limite' : base0;
     row.verdict = base;
-    const shapeNote = shaped ? ', distribution comprise,' : '';
-    const adjNote = adjusted !== score ? ` (${adjusted} après ajustements)` : '';
+    const shapeNote = shaped ? ', distribution comprise' : '';
+    // The count shown excludes the disputed BID-02: it is a policy, not points the hand holds.
+    const counted = adjusted - (reach ? GARDE_REACH : 0);
+    const adjNote = counted !== score ? ` (${counted} après ajustements)` : '';
     const bid01: Reason = { id: 'BID-01', text: '', rule: 'regle.contrats', weight: adjusted - threshold, confidence: 'sourced' };
     row.reasons.push(bid01);
 
@@ -221,22 +237,23 @@ export function bidAdvice(info: InfoSet): BidAdvice {
         add('BID-14', `Peu d'atouts mais ${pl(f.kings.length, 'Roi')} : seules vos entrées (Rois, Roi-Dame) comptent vraiment.`, 0);
       }
     }
-    if (c === 'garde_sans' && gardeAdjusted !== null) {
-      const garde = baseVerdict(gardeAdjusted, BID_THRESHOLDS.garde);
-      if (garde !== 'déconseillé' && base !== 'déconseillé') {
-        add('BID-12', 'Garde et Garde Sans semblent jouables : la Sans paie double mais sans écart ; une Garde sûre peut rapporter plus qu\'une Sans fragile.', 0, 'own');
-      }
+    // BID-12 on the final verdicts of both rows (after the red flags above).
+    if (c === 'garde_sans' && playable(gardeRow) && playable(row)) {
+      add('BID-12', 'Garde et Garde Sans semblent jouables : la Sans paie double mais sans écart ; une Garde sûre peut rapporter plus qu\'une Sans fragile.', 0, 'own');
     }
     if (c === 'garde_contre') {
       add('BID-10', `En Garde Contre, les ${frCount(f.chienPoints, 'point')} moyens du chien vont à la défense, et une chute coûte ×6.`, 0, 'sourced', 'regle.chien');
     }
 
     const v = row.verdict;
+    const risks = frList(row.reasons.filter((r) => r.weight === -1 && RISK[r.id]).map((r) => RISK[r.id]).filter((x, k, a) => a.indexOf(x) === k));
+    const lowered = v !== base;
     const conclusion = v === 'recommandé' ? `la main tient la ${label}`
+      : lowered ? `${base === 'recommandé' ? `le compte suffit pour la ${label}, mais` : `le compte est juste pour la ${label}, et`} le verdict est abaissé à cause ${risks}`
+      : v === 'limite' && reach ? `le compte est un peu court, mais la main est proche de la Garde (règle discutée, voir le conseil)`
       : v === 'limite' ? `c'est juste pour une ${label}`
-      : base !== 'déconseillé' ? `le compte suffirait, mais les risques signalés rendent la ${label} déconseillée`
       : `c'est trop faible pour une ${label}`;
-    bid01.text = `Votre main vaut ${score} points${shapeNote}${adjNote} pour un seuil de ${threshold} : ${conclusion}.`;
+    bid01.text = `Votre main vaut ${score} points${shapeNote}${adjNote}${shaped ? ',' : ''} pour un seuil de ${threshold} : ${conclusion}.`;
     return row;
   });
 
@@ -252,7 +269,7 @@ export function bidAdvice(info: InfoSet): BidAdvice {
   const passe: BidOption = {
     bid: 'passe',
     verdict: recommended === 'passe' ? 'recommandé' : anyGood ? 'déconseillé' : 'limite',
-    mult: 0, chien: '', vsPrevious: '', stakeMin: 0, petitAuBoutValue: 0,
+    mult: 0, chien: '', vsPrevious: '', stakeMin: 0, petitAuBoutValue: 0, adjustments: [],
     score: hp.total, adjusted: hp.total, threshold: BID_THRESHOLDS.prise,
     reasons: [
       recommended === 'passe'

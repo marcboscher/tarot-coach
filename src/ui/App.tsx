@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { isDealOver } from '../app/controller';
 import { type Settings as SettingsData, loadSettings, saveSettings } from '../app/settings';
+import { handPlan } from '../coach/coach';
 import { contractLabel } from '../engine/scoring';
+import { infoSet } from '../knowledge/infoset';
 import type { RuleId } from '../rules/rulebook';
 import { About } from './About';
+import { CoachPanel } from './CoachPanel';
 import { DealSummary } from './DealSummary';
 import { Modal } from './Modal';
 import { Rulebook } from './Rulebook';
@@ -22,10 +25,18 @@ export function App() {
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [menu, setMenu] = useState(false);
   const [shown, setShown] = useState<ShownCards | null>(null);
+  const [planOpen, setPlanOpen] = useState(false);
 
-  const game = useMatch(settings.aiSpeedMs, rules !== null || overlay !== null || menu || shown !== null);
+  const game = useMatch(settings.aiSpeedMs, rules !== null || overlay !== null || menu || shown !== null || planOpen);
   const { match, hold } = game;
   const s = match.current;
+  const dealKey = `${match.deals.length}-${s.seed}`;
+  const planAvailable = s.phase !== 'done' && s.phase !== 'redeal';
+
+  // A new deal: the plan opens by itself in 'auto' coaching, else it waits behind its chip.
+  useEffect(() => {
+    setPlanOpen(settings.coachLevel === 'auto' && s.phase === 'bidding');
+  }, [dealKey]);
 
   const openRule = (focus: RuleId | null) => setRules({ focus });
   const changeSettings = (next: SettingsData) => {
@@ -84,11 +95,17 @@ export function App() {
       </header>
 
       <main class="room">
+        {planAvailable && (
+          <button type="button" class="chip coach-chip" onClick={() => setPlanOpen(true)}>
+            Plan de jeu
+          </button>
+        )}
         <Table
           match={match}
           hold={hold}
           banner={banner}
           showIndex={settings.showIndex}
+          bidGuide={settings.bidGuide}
           onAct={game.act}
           onOpenRule={openRule}
           onCollect={game.collectTrick}
@@ -118,6 +135,7 @@ export function App() {
           showIndex={settings.showIndex}
         />
       )}
+      {planOpen && planAvailable && <CoachPanel plan={handPlan(infoSet(s, 0))} onClose={() => setPlanOpen(false)} onOpenRule={openRule} />}
       {overlay === 'scores' && <ScoreSheet match={match} onClose={() => setOverlay(null)} />}
       {overlay === 'settings' && <Settings settings={settings} onChange={changeSettings} onClose={() => setOverlay(null)} />}
       {overlay === 'about' && <About onClose={() => setOverlay(null)} />}

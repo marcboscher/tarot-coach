@@ -213,6 +213,40 @@ describe('bidAdvice', () => {
     expect(row(bidAdvice(info(STRONG)), 'garde_sans').vsPrevious).toMatch(/^Pas d'écart/);
   });
 
+  it('BID-01 counts without the disputed BID-02 and says why the Garde is still close', () => {
+    const g = row(bidAdvice(info(NEAR_GARDE)), 'garde');
+    const text = g.reasons.find((r) => r.id === 'BID-01')!.text;
+    const counted = Number(/\((\d+) après ajustements\)/.exec(text)?.[1] ?? g.score);
+    expect(counted).toBeLessThan(g.threshold);
+    expect(text).not.toMatch(/c'est juste/);
+    expect(text).toMatch(/proche de la Garde/);
+  });
+
+  it('BID-01 names the risk when a hard flag lowered the verdict to limite', () => {
+    const p = row(bidAdvice(info(PETIT4)), 'prise');
+    expect(p.adjusted).toBeGreaterThanOrEqual(p.threshold + 4);
+    expect(p.verdict).toBe('limite');
+    const text = p.reasons.find((r) => r.id === 'BID-01')!.text;
+    expect(text).not.toMatch(/c'est juste/);
+    expect(text).toMatch(/abaissé/);
+    expect(text).toMatch(/Petit/);
+  });
+
+  it('BID-12 only when the Garde and Garde Sans final verdicts are both playable', () => {
+    // Sans borderline, then lowered by BID-13: no Garde-versus-Sans comparison.
+    const hand = ['T21', 'T20', 'T19', 'T18', 'T17', 'T10', 'T07', 'EX', 'H13', 'H12', 'H10', 'H09', 'H08', 'S14', 'S02', 'D02', 'D03', 'C02'];
+    const sans = row(bidAdvice(info(hand)), 'garde_sans');
+    expect(sans.verdict).toBe('déconseillé');
+    expect(sans.reasons.some((r) => r.id === 'BID-12')).toBe(false);
+    for (const h of [STRONG, WEAK, PRISE, NEAR_GARDE, PETIT4]) {
+      const a = bidAdvice(info(h));
+      if (row(a, 'garde_sans').reasons.some((r) => r.id === 'BID-12')) {
+        expect(row(a, 'garde').verdict).not.toBe('déconseillé');
+        expect(row(a, 'garde_sans').verdict).not.toBe('déconseillé');
+      }
+    }
+  });
+
   it('reasons are French sentences about this hand', () => {
     const a = bidAdvice(info(STRONG));
     const texts = row(a, 'garde').reasons.map((r) => r.text).join(' ');
