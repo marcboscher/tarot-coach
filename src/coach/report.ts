@@ -1,14 +1,11 @@
 import type { Match } from '../app/match';
+import { APP_VERSION } from '../app/version';
 import type { Bid, GameState, Phase } from '../engine/game';
 import { contractLabel } from '../engine/scoring';
 import type { Advice } from './advise';
 
 // "Signaler ce conseil": a plain-text block with what is needed to replay the decision
 // (no personal information), for the owner to paste into an issue.
-
-declare const __APP_VERSION__: string | undefined;
-
-export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
 
 const SEAT = ['V', 'E', 'N', 'O'] as const; // Vous, Est, Nord, Ouest
 

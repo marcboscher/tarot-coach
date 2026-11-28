@@ -12,7 +12,14 @@ Jeu de tarot à 4 joueurs (règles FFT) contre l'ordinateur, avec un coach qui a
 
 ## Comment jouer
 
-Une nouvelle partie démarre automatiquement. Touchez une carte pour la jouer ; une carte grisée peut aussi être touchée pour voir pourquoi elle n'est pas autorisée. Le menu permet d'annuler un coup, de lancer une nouvelle partie ou de consulter les règles (Menu → Annuler / Nouvelle partie / Règles).
+Une nouvelle partie démarre automatiquement. Touchez une carte pour la jouer ; une carte grisée peut aussi être touchée pour voir pourquoi elle n'est pas autorisée. Les règles s'ouvrent depuis le bouton « Règles » de la barre du haut. Le menu permet d'annuler votre dernier coup, de voir la feuille de score, de régler les paramètres ou de lancer une nouvelle partie.
+
+Le coach :
+
+- **Plan de jeu** : à chaque donne, le profil de votre main et la conduite à tenir ; le **Guide des enchères** aide à choisir son enchère.
+- **Conseil** (barre du haut) : le coup conseillé maintenant, avec ses raisons et ce que le coach a retenu du jeu (atouts, Rois, oudlers, points).
+- Touchez une carte jouée par l'ordinateur sur la table pour l'**explication du coup** ; en fin de donne, la **revue** reprend vos décisions contraires au conseil.
+- **Signaler ce conseil** copie la situation et le conseil, pour signaler un conseil qui paraît faux.
 
 ## Développement
 

@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { APP_VERSION } from '../../src/coach/report';
+import { APP_VERSION } from '../../src/app/version';
 import type { CardId } from '../../src/engine/cards';
 import { About } from '../../src/ui/About';
 import { launchFrom, takeLaunch } from '../../src/ui/flight';

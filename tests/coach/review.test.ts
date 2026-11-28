@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { humanAct, isHumanTurn, nextDeal, stepComputer } from '../../src/app/controller';
 import { type DecisionRecord, type Match, newMatch } from '../../src/app/match';
-import { APP_VERSION, reportText } from '../../src/coach/report';
+import { APP_VERSION } from '../../src/app/version';
+import { reportText } from '../../src/coach/report';
 import { NO_DEVIATION, deviates, reviewDeal, reviewLine, sameAction } from '../../src/coach/review';
 import { isKing, isTrump, points, suitOf } from '../../src/engine/cards';
 import { ledSuit } from '../../src/engine/legality';

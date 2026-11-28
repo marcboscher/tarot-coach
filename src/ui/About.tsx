@@ -1,4 +1,4 @@
-import { APP_VERSION } from '../coach/report';
+import { APP_VERSION } from '../app/version';
 import { Modal } from './Modal';
 
 export function About({ onClose }: { onClose: () => void }) {
