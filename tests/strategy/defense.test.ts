@@ -87,7 +87,7 @@ const voidLead = () => buildCtx({
 /** Taker led Pique, partner 2 ruffed with the 10, partner 3 followed; I am last and must over-ruff my partner. */
 const forcedOverruff = () => buildCtx({
   seat: 0, taker: 1, emptyTricks: 2,
-  hand: ['T13', 'T18', 'T21', 'H05', 'D07', 'C04'],
+  hand: ['T13', 'T18', 'T21', 'EX', 'H05', 'D07', 'C04'],
   trick: [{ seat: 1, card: 'S05' }, { seat: 2, card: 'T10' }, { seat: 3, card: 'S08' }],
 });
 
@@ -198,11 +198,29 @@ const takerTrumpLead = () => buildCtx({
   trick: [{ seat: 1, card: 'T20' }, { seat: 2, card: 'T04' }, { seat: 3, card: 'T06' }],
 });
 
+/** Review fix 1: a weak hand with no Roi or Dame anywhere, first lead. */
+const WEAK_HAND: CardId[] = ['H12', 'H09', 'H03', 'S11', 'S06', 'S04', 'D10', 'D08', 'D05', 'D02', 'C07', 'C04', 'C03', 'T02', 'T05', 'T09', 'T13', 'EX'];
+const weakFond = () => buildCtx({ seat: 0, taker: 3, hand: WEAK_HAND });
+const weakMilieu = () => buildCtx({ seat: 0, taker: 2, hand: WEAK_HAND });
+
+/** Review fix 3: Roi-Cavalier third with 4 trumps, first lead from devant. */
+const kingThird = () => buildCtx({
+  seat: 0, taker: 1,
+  hand: ['H14', 'H12', 'H04', 'S08', 'S05', 'D09', 'D06', 'C08', 'C05', 'T03', 'T07', 'T11', 'T15'],
+});
+
+/** Controller: the taker (1) led Pique, partner 2 wins with the Roi, partner 3 follows; I am last, void, and must ruff. */
+const forcedRuffPartnerSide = () => buildCtx({
+  seat: 0, taker: 1, emptyTricks: 2,
+  hand: ['T04', 'T11', 'T17', 'H05', 'D07'],
+  trick: [{ seat: 1, card: 'S05' }, { seat: 2, card: 'S14' }, { seat: 3, card: 'S08' }],
+});
+
 const SITUATIONS: Record<string, () => PlayCtx> = {
   chargeSafe, chargeUnsafe, petitUnderMaster, petitUnderWeak, fondFirstLead, hunt, noProtection,
   firstTrumpLead, voidLead, forcedOverruff, milieuTrump, lowDiscard, chargeDiscard, takerLeadKing,
   partnerLeadDoubleton, fondTrumpLead, earlyRuff, excuseTakerSuit, excuseEarly, poigneeShown, t21Lead, fondTrumps,
-  chienRead, laterLead, takerTrumpLead,
+  chienRead, laterLead, takerTrumpLead, weakFond, weakMilieu, kingThird, forcedRuffPartnerSide,
 };
 
 describe('registry', () => {
@@ -313,7 +331,7 @@ describe('Excuse in defence (DEF-34)', () => {
 
 describe('leads by position (MIS-07, DEF-23)', () => {
   it('opening a suit without honour: discouraged from fond, not from devant', () => {
-    const hand: CardId[] = ['S10', 'S07', 'S04', 'H09', 'H05', 'D08', 'C06', 'T04', 'T09'];
+    const hand: CardId[] = ['S10', 'S07', 'S04', 'H14', 'H05', 'D08', 'C06', 'T04', 'T09'];
     const fond = buildCtx({ seat: 0, taker: 3, hand });
     const devant = buildCtx({ seat: 0, taker: 1, hand });
     expect(reasonIds(fond, 'S04')).toContain('MIS-07');
@@ -332,7 +350,7 @@ describe('leads by position (MIS-07, DEF-23)', () => {
 describe('trumping on a partner (MIS-13, DEF-26)', () => {
   it('forced to over-ruff a partner after the taker played → smallest over-ruff, no self-contradiction', () => {
     const ctx = forcedOverruff();
-    expect(ctx.legal).toEqual(['T13', 'T18', 'T21']);
+    expect(ctx.legal).toEqual(['T13', 'T18', 'T21', 'EX']);
     expect(best(ctx).card).toBe('T13');
     expect(scoreCard(ctx, 'T13', ALL).reasons.every((r) => r.weight >= 0)).toBe(true);
   });
@@ -390,6 +408,36 @@ describe('more defence families', () => {
     expect(reasonOf(l, 'D09', 'DEF-19')!.weight).toBeLessThan(0);
     expect(reasonOf(l, 'T01', 'DEF-55')!.weight).toBeLessThanOrEqual(-30);
     expect(reasonIds(l, 'H04')).toContain('DEF-57');
+  });
+});
+
+describe('review fixes (round 1)', () => {
+  it('weak hand from fond or milieu: leads a short suit (DEF-10), not the Excuse or a trump', () => {
+    for (const ctx of [weakFond(), weakMilieu()]) {
+      const top = best(ctx);
+      expect(['S06', 'C07']).toContain(top.card);
+      expect(reasonIds(ctx, top.card)).toContain('DEF-10');
+      expect(score(ctx, 'EX')).toBeLessThan(0);
+      expect(reasonOf(ctx, 'EX', 'DEF-70')!.text).toMatch(/N'entamez pas l'Excuse/);
+      for (const c of ['S04', 'D05', 'C03']) expect(reasonIds(ctx, c)).not.toContain('MIS-07');
+    }
+  });
+
+  it('MIS-07 still applies when a suit with a Roi or Dame offers a better lead', () => {
+    expect(reasonIds(fondFirstLead(), 'S07')).toContain('MIS-07');
+  });
+
+  it('DEF-11 names the suit shape, not the trump count, with fewer than 6 trumps', () => {
+    const r = reasonOf(kingThird(), 'H14', 'DEF-11')!;
+    expect(r.text).toContain('Roi troisième');
+    expect(r.text).not.toMatch(/atouts/);
+  });
+
+  it("last seat forced to ruff a partner's winning side card: the smallest trump", () => {
+    const ctx = forcedRuffPartnerSide();
+    expect(ctx.legal).toEqual(['T04', 'T11', 'T17']);
+    expect(best(ctx).card).toBe('T04');
+    expect(reasonIds(ctx, 'T04')).toContain('MIS-13');
   });
 });
 
