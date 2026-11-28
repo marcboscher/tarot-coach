@@ -5,7 +5,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "cards": "node scripts/build-cards.mjs"
+    "cards": "node scripts/build-cards.mjs",
+    "icons": "node scripts/build-icons.mjs"
   },
   "type": "module",
   "dependencies": {

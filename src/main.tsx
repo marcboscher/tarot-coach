@@ -6,5 +6,8 @@ import './ui/theme.css';
 import './ui/table.css';
 import { render } from 'preact';
 import { App } from './ui/App';
+import { registerSW } from 'virtual:pwa-register';
 
 render(<App />, document.getElementById('app')!);
+
+registerSW({ immediate: true });

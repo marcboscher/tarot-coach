@@ -1,9 +1,37 @@
 import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: '/tarot-coach/',
-  plugins: [preact()],
+  plugins: [
+    preact(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,webp,woff2,woff,png,svg,ico}'],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        navigateFallback: 'index.html',
+      },
+      manifest: {
+        name: 'Tarot Coach',
+        short_name: 'Tarot',
+        lang: 'fr',
+        description: 'Jouez au tarot et progressez avec un coach.',
+        start_url: '/tarot-coach/',
+        scope: '/tarot-coach/',
+        display: 'standalone',
+        orientation: 'any',
+        background_color: '#1a4a2c',
+        theme_color: '#1a4a2c',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+    }),
+  ],
   test: {
     environment: 'node',
   },
