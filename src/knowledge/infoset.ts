@@ -1,5 +1,5 @@
 import type { CardId } from '../engine/cards';
-import type { Bid, GameState, Phase } from '../engine/game';
+import { type Bid, type GameState, type Phase, poigneePending } from '../engine/game';
 import type { Played } from '../engine/legality';
 import type { Contract } from '../engine/scoring';
 
@@ -30,6 +30,8 @@ export interface InfoSet {
   /** Declared poignées with their shown cards (public). */
   poignees: GameState['poignees'];
   chelemAnnounced: boolean;
+  /** This seat must still declare or decline its poignée before its first card (absent = false). */
+  poigneePending?: boolean;
   /** Completed tricks plus the current partial one (winner null). */
   tricks: InfoTrick[];
   phase: Phase;
@@ -50,6 +52,7 @@ export function infoSet(s: GameState, seat: number): InfoSet {
     shownEcartTrumps: [...s.shownEcartTrumps],
     poignees: s.poignees.map((p) => ({ seat: p.seat, cards: [...p.cards], size: p.size })),
     chelemAnnounced: s.chelemAnnounced,
+    poigneePending: s.phase === 'play' && poigneePending(s, seat),
     tricks: s.tricks.map((t) => ({ leader: t.leader, cards: t.cards.map((p) => ({ seat: p.seat, card: p.card })), winner: t.winner })),
     phase: s.phase,
   };

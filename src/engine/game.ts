@@ -86,7 +86,7 @@ const currentTrick = (s: GameState): TrickState => s.tricks[s.tricks.length - 1]
 const hasPlayed = (s: GameState, seat: number): boolean => s.tricks.some((t) => t.cards.some((p) => p.seat === seat));
 
 /** True when `seat` must still declare (or decline) a poignée before its first card. */
-function poigneePending(s: GameState, seat: number): boolean {
+export function poigneePending(s: GameState, seat: number): boolean {
   return !s.poigneeDecided[seat] && !hasPlayed(s, seat) && availablePoignees(s.hands[seat]).length > 0;
 }
 
