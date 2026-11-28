@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { newMatch } from '../../src/app/match';
+import { MATCH_KEY, load, save } from '../../src/app/store';
+import { DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, saveSettings } from '../../src/app/settings';
+
+function stubStorage(): Map<string, string> {
+  const data = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+  });
+  return data;
+}
+
+describe('store', () => {
+  let data: Map<string, string>;
+  beforeEach(() => {
+    data = stubStorage();
+  });
+
+  it('round-trips a match', () => {
+    const m = newMatch(42);
+    save(m);
+    expect(load()).toEqual(m);
+  });
+
+  it('returns null when missing, corrupt, or from another version', () => {
+    expect(load()).toBeNull();
+    data.set(MATCH_KEY, '{not json');
+    expect(load()).toBeNull();
+    data.set(MATCH_KEY, JSON.stringify({ ...newMatch(1), version: 2 }));
+    expect(load()).toBeNull();
+    data.set(MATCH_KEY, 'null');
+    expect(load()).toBeNull();
+  });
+
+  it('survives a storage that throws (Safari private mode)', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('denied');
+      },
+    });
+    expect(() => save(newMatch(1))).not.toThrow();
+    expect(load()).toBeNull();
+    expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('works when localStorage does not exist at all', () => {
+    vi.stubGlobal('localStorage', undefined);
+    expect(() => save(newMatch(1))).not.toThrow();
+    expect(load()).toBeNull();
+  });
+});
+
+describe('settings', () => {
+  beforeEach(() => {
+    stubStorage();
+  });
+
+  it('defaults, and merges a stored partial over them', () => {
+    expect(loadSettings()).toEqual({ coachLevel: 'conseil', bidGuide: true, liveFlags: false, showIndex: 'auto', aiSpeedMs: 700 });
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiSpeedMs: 300, liveFlags: true }));
+    expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, aiSpeedMs: 300, liveFlags: true });
+  });
+
+  it('save then load; corrupt JSON gives defaults', () => {
+    saveSettings({ ...DEFAULT_SETTINGS, coachLevel: 'auto' });
+    expect(loadSettings().coachLevel).toBe('auto');
+    localStorage.setItem(SETTINGS_KEY, '}{');
+    expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
+  });
+});

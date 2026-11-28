@@ -1,0 +1,87 @@
+import { type Action, type GameState, apply, newDeal, pendingActor } from '../engine/game';
+import { makeRng } from '../engine/rng';
+import { infoSet } from '../knowledge/infoset';
+import { decide } from '../strategy/decide';
+import { HUMAN_SEAT, type Match, dealSeed, hashInts } from './match';
+
+export function isHumanTurn(m: Match): boolean {
+  return pendingActor(m.current) === HUMAN_SEAT;
+}
+
+/** A computer seat is the pending actor: the UI should call `stepComputer` (after its delay). */
+export function needsComputer(m: Match): boolean {
+  const a = pendingActor(m.current);
+  return a !== null && a !== HUMAN_SEAT;
+}
+
+/** Actions applied so far in this deal, derived from the state (so it survives a reload). */
+function actionCount(s: GameState): number {
+  return (
+    s.bids.length +
+    (s.ecart.length > 0 ? 1 : 0) +
+    (s.tricks.length > 0 ? 1 : 0) + // chelem announcement
+    s.poigneeDecided.filter(Boolean).length +
+    s.tricks.reduce((n, t) => n + t.cards.length, 0)
+  );
+}
+
+/** Reproducible rng for one computer decision: no live RNG object ever needs serializing. */
+function computerRng(m: Match, seat: number): () => number {
+  return makeRng(hashInts(m.seed, m.deals.length, m.redeals, actionCount(m.current), seat));
+}
+
+/** Applies the human's action (IllegalAction propagates), snapshotting the state before it. */
+export function humanAct(m: Match, a: Action): Match {
+  const next = apply(m.current, a); // validates before anything is recorded
+  return {
+    ...m,
+    current: next,
+    snapshots: [...m.snapshots, m.current],
+    decisions: [
+      ...m.decisions,
+      { dealIndex: m.deals.length, phase: m.current.phase, humanAction: a, coachAction: a, coachReasons: [], undone: false },
+    ],
+  };
+}
+
+/** Exactly one computer action if a computer seat is pending, else `m` unchanged. */
+export function stepComputer(m: Match): Match {
+  const seat = pendingActor(m.current);
+  if (seat === null || seat === HUMAN_SEAT) return m;
+  const { action } = decide(infoSet(m.current, seat), { rng: computerRng(m, seat) });
+  return { ...m, current: apply(m.current, action) };
+}
+
+/** Back to the state just before the human's last action; unchanged when there is nothing to undo. */
+export function undo(m: Match): Match {
+  if (m.snapshots.length === 0) return m;
+  const snapshots = m.snapshots.slice(0, -1);
+  const current = m.snapshots[m.snapshots.length - 1];
+  const i = m.decisions.map((d) => !d.undone).lastIndexOf(true);
+  const decisions = m.decisions.map((d, k) => (k === i ? { ...d, undone: true } : d));
+  return { ...m, current, snapshots, decisions };
+}
+
+/**
+ * Leaves a finished ('done') or cancelled ('redeal') deal. Done: records it, adds its deltas to the
+ * totals, deals on with the next dealer. Redeal: new seed, same dealer, nothing recorded.
+ * Unchanged in any other phase.
+ */
+export function nextDeal(m: Match): Match {
+  const s = m.current;
+  if (s.phase === 'redeal') {
+    const redeals = m.redeals + 1;
+    return { ...m, redeals, current: newDeal(dealSeed(m.seed, m.deals.length, redeals), s.dealer), snapshots: [] };
+  }
+  if (s.phase !== 'done' || !s.score || s.contract === null || s.taker === null) return m;
+  const deltas = [...s.score.deltas];
+  const deals = [...m.deals, { seed: s.seed, dealer: s.dealer, contract: s.contract, taker: s.taker, deltas }];
+  return {
+    ...m,
+    deals,
+    totals: m.totals.map((t, i) => t + deltas[i]),
+    current: newDeal(dealSeed(m.seed, deals.length, 0), (s.dealer + 1) % 4),
+    snapshots: [],
+    redeals: 0,
+  };
+}
