@@ -152,6 +152,24 @@ describe('handPlan: one hand per KB §6 template', () => {
     expect(p.plan.join(' ')).toMatch(/6 atouts mais aucun gros/);
   });
 
+  it('D3 advises no Petit signal the card advice will not recommend (no big-trump signal, Excuse = DEF-34 "stop")', () => {
+    const PETIT4_EX = H('T01 T07 T12 T15 EX S14 S09 S05 S03 H13 H08 H04 D11 D07 D05 C10 C06 C02');
+    const PETIT1 = H('T01 S14 S13 S09 S05 S03 H13 H08 H04 D11 D07 D05 D02 C10 C06 C04 C02 H02');
+    const PETIT1_EX = H('T01 EX S14 S13 S09 S05 S03 H13 H08 H04 D11 D07 D05 D02 C10 C06 C04 C02');
+    for (const hand of [PETIT4, PETIT4_EX, PETIT1, PETIT1_EX]) {
+      const p = handPlan(playing(hand, { taker: 1 }));
+      expect(p.profile).toBe('D3');
+      const text = p.plan.join(' ');
+      expect(text).not.toMatch(/plus gros atout/);
+      expect(text).not.toMatch(/Signalez-le/);
+      expect(p.reasons.map((r) => r.id)).not.toContain('DEF-35');
+    }
+    // With the Excuse, D3 teaches the same Excuse signal as the card advice (DEF-34: « arrêtez l'atout »).
+    const ex = handPlan(playing(PETIT4_EX, { taker: 1 }));
+    expect(ex.plan.join(' ')).toMatch(/arrêtez l'atout/);
+    expect(ex.reasons.map((r) => r.id)).toContain('DEF-34');
+  });
+
   it('D7 against a double poignée does not say "stop trumps" next to DEF-63', () => {
     const cards = H('T21 T20 T19 T18 T17 T16 T15 T14 T13 T12 T11 T10 T09');
     const p = handPlan(playing(DEF_HAND, { taker: 1, contract: 'garde_sans', poignees: [{ seat: 1, size: 'double', cards }] }));

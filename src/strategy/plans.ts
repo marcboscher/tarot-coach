@@ -285,8 +285,8 @@ export function defenderPlan(hand: readonly CardId[], ctx: DefenderCtx): Built {
     say('DEF-55', f.T <= 4
       ? `${petitEscort(f.T)} : comptez sur vos partenaires pour le sauver.`
       : `${f.T} atouts mais ${f.big === 0 ? 'aucun gros' : 'un seul gros'} (16 à 21) : trop bas pour défendre le Petit seul, comptez sur vos partenaires pour le sauver.`, 'sourced', 'regle.petit-au-bout');
-    if (f.T >= 2) say('DEF-35', 'Signalez-le : au premier tour d\'atout, jouez votre plus gros atout (signal discuté).', 'disputed');
-    else if (f.hasExcuse) say('DEF-35', 'Signalez-le en jouant l\'Excuse au premier tour d\'atout (signal discuté).', 'disputed');
+    // No Petit signal by a big trump (KB D-3, as the card advice): with the Excuse, the one Excuse signal is DEF-34's "stop".
+    if (f.hasExcuse && f.T <= 5) say('DEF-34', 'Avec l\'Excuse : mettez-la sur la première entame atout de vos partenaires. Dans le système FFT, elle dit « arrêtez l\'atout ».');
     say('DEF-57', short.length > 0 ? `Jouez dans la coupe du preneur et n'entamez pas vos couleurs courtes (${suitNames(short)}).` : 'Jouez dans la coupe du preneur : chaque coupe lui coûte un atout.');
     return b;
   }
