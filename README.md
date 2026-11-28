@@ -10,6 +10,10 @@ Jeu de tarot à 4 joueurs (règles FFT) contre l'ordinateur, avec un coach qui a
 2. Partager → « Sur l'écran d'accueil ».
 3. Lancer l'icône « Tarot » : le jeu fonctionne ensuite hors ligne.
 
+## Comment jouer
+
+Une nouvelle partie démarre automatiquement. Touchez une carte pour la jouer ; une carte grisée peut aussi être touchée pour voir pourquoi elle n'est pas autorisée. Le menu permet d'annuler un coup, de lancer une nouvelle partie ou de consulter les règles (Menu → Annuler / Nouvelle partie / Règles).
+
 ## Développement
 
 ```
