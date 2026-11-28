@@ -13,16 +13,18 @@ export interface TrickAreaProps {
   sweeping: boolean;
   /** Chien shown face up in the centre (Prise/Garde), instead of a trick. */
   chien?: CardId[] | null;
+  /** Caption above the chien (default "Le chien"). */
+  chienLabel?: string;
   showIndex: ShowIndex;
   /** Tap on a completed trick: collect it now. */
   onTap?: () => void;
 }
 
-export function TrickArea({ cards, winner, sweeping, chien, showIndex, onTap }: TrickAreaProps) {
+export function TrickArea({ cards, winner, sweeping, chien, chienLabel, showIndex, onTap }: TrickAreaProps) {
   if (chien && chien.length) {
     return (
       <div class="chien" aria-label="Le chien">
-        <p class="chien__label">Le chien</p>
+        <p class="chien__label">{chienLabel ?? 'Le chien'}</p>
         <div class="chien__cards">
           {chien.map((c) => (
             <CardView key={c} card={c} size="trick" showIndex={showIndex} />

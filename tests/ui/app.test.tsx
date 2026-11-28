@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newMatch } from '../../src/app/match';
+import { humanAct, isHumanTurn, nextDeal, stepComputer } from '../../src/app/controller';
+import { type Match, newMatch } from '../../src/app/match';
 import { load, save } from '../../src/app/store';
 import { App } from '../../src/ui/App';
+import { legalActions } from '../../src/engine/game';
 
 beforeEach(() => {
   localStorage.clear();
@@ -92,4 +94,99 @@ describe('App', () => {
     await act(() => void vi.advanceTimersByTime(1000));
     expect(load()!.current.bids.length).toBe(before + 1);
   });
+
+  it('a computer Prise/Garde shows the chien until "Continuer", then a Chien badge stays on its plate', async () => {
+    const start = computerTakesWithChien();
+    save(start);
+    render(<App />);
+    for (let i = 0; i < 20 && load()!.current.phase === 'bidding'; i++) {
+      if (button('Passe') && !button('Passe')!.disabled) fireEvent.click(button('Passe')!);
+      else await act(() => void vi.advanceTimersByTime(1000));
+    }
+    const s = load()!.current;
+    expect(s.phase).toBe('ecart');
+    expect(screen.getByText(/prend \((Prise|Garde)\) : voici le chien\./)).toBeTruthy();
+
+    await act(() => void vi.advanceTimersByTime(60_000));
+    expect(load()!.current.phase).toBe('ecart'); // no écart until acknowledged
+    expect(document.querySelectorAll('.chien .card')).toHaveLength(6);
+
+    fireEvent.click(button('Continuer')!);
+    await act(() => void vi.advanceTimersByTime(1000));
+    expect(load()!.current.phase).not.toBe('ecart');
+    for (let i = 0; i < 40 && load()!.current.phase !== 'play'; i++) await act(() => void vi.advanceTimersByTime(1000));
+    expect(load()!.current.phase).toBe('play');
+    fireEvent.click(button('Chien')!);
+    const popover = screen.getByRole('dialog', { name: 'Le chien' });
+    expect([...popover.querySelectorAll('.card')].map((c) => c.getAttribute('aria-label'))).toHaveLength(6);
+  });
+
+  it('dialogs and the menu take focus and close on Escape', () => {
+    save(newMatch(7, 3));
+    render(<App />);
+    fireEvent.click(button('Menu')!);
+    expect(document.activeElement?.getAttribute('role')).toBe('menu');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    fireEvent.click(button('Menu')!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Paramètres' }));
+    const dialog = screen.getByRole('dialog', { name: 'Paramètres' });
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Paramètres' })).toBeNull();
+  });
+
+  it('undo cancels the pending computer step', async () => {
+    save(newMatch(7, 3)); // dealer 3: you speak first
+    render(<App />);
+    fireEvent.click(button('Passe')!); // a computer step is now scheduled
+    await act(() => void vi.advanceTimersByTime(100));
+    fireEvent.click(button('Menu')!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Annuler mon dernier coup' }));
+    expect(load()!.current.bids).toHaveLength(0);
+    await act(() => void vi.advanceTimersByTime(5000));
+    expect(load()!.current.bids).toHaveLength(0);
+    expect(button('Passe')!.disabled).toBe(false);
+  });
+
+  it('a reload mid-trick resumes the same trick, then play goes on', async () => {
+    let m = newMatch(99);
+    for (let g = 0; g < 400; g++) {
+      const s = m.current;
+      if (s.phase === 'play' && s.tricks.length === 2 && s.tricks[1].cards.length === 2) break;
+      m = s.phase === 'redeal' ? nextDeal(m) : isHumanTurn(m) ? humanAct(m, firstHumanAction(m)) : stepComputer(m);
+    }
+    const played = m.current.tricks[1].cards.map((p) => p.card);
+    expect(played).toHaveLength(2);
+    save(m);
+
+    const trickCards = () => [...document.querySelectorAll('.trick .card')].map((c) => c.getAttribute('aria-label'));
+    render(<App />);
+    expect(trickCards()).toHaveLength(2);
+    cleanup(); // "reload"
+    render(<App />);
+    expect(trickCards()).toHaveLength(2);
+    for (let i = 0; i < 10 && trickCards().length === 2 && !document.querySelector('.hand--active'); i++) {
+      await act(() => void vi.advanceTimersByTime(1000));
+    }
+    expect(trickCards().length > 2 || document.querySelector('.hand--active')).toBeTruthy();
+  });
 });
+
+/** Scripted human: passes, no chelem, no poignée, otherwise the first legal action. */
+function firstHumanAction(m: Match) {
+  const acts = legalActions(m.current);
+  return acts.find((a) => a.type === 'bid' && a.bid === 'passe') ?? acts.find((a) => a.type === 'chelem' && !a.announce) ?? acts.find((a) => a.type === 'poignee' && a.cards === null) ?? acts[0];
+}
+
+/** A match (before bidding) where you pass and a computer takes Prise or Garde. */
+function computerTakesWithChien(): Match {
+  for (let seed = 1; seed < 500; seed++) {
+    const start = newMatch(seed);
+    let m = start;
+    while (m.current.phase === 'bidding') m = isHumanTurn(m) ? humanAct(m, { type: 'bid', seat: 0, bid: 'passe' }) : stepComputer(m);
+    if (m.current.phase === 'ecart' && m.current.taker !== 0) return start;
+  }
+  throw new Error('no seed found');
+}

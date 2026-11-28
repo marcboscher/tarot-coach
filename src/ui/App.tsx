@@ -9,9 +9,10 @@ import { Modal } from './Modal';
 import { Rulebook } from './Rulebook';
 import { ScoreSheet } from './ScoreSheet';
 import { Settings } from './Settings';
-import { Table } from './Table';
+import { CardsPopover, type ShownCards, Table } from './Table';
+import { useDialog } from './useDialog';
 import { SEAT_NAMES, signed } from './format';
-import { REDEAL_TEXT, useMatch } from './useMatch';
+import { REDEAL_STUCK_TEXT, REDEAL_TEXT, useMatch } from './useMatch';
 
 type Overlay = 'settings' | 'about' | 'scores' | 'confirm-new' | null;
 
@@ -20,8 +21,9 @@ export function App() {
   const [rules, setRules] = useState<{ focus: RuleId | null } | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [menu, setMenu] = useState(false);
+  const [shown, setShown] = useState<ShownCards | null>(null);
 
-  const game = useMatch(settings.aiSpeedMs, rules !== null || overlay !== null || menu);
+  const game = useMatch(settings.aiSpeedMs, rules !== null || overlay !== null || menu || shown !== null);
   const { match, hold } = game;
   const s = match.current;
 
@@ -36,7 +38,7 @@ export function App() {
   };
 
   const over = isDealOver(match);
-  const banner = over === 'redeal' && s.redealReason ? REDEAL_TEXT[s.redealReason] : null;
+  const banner = over === 'redeal' && s.redealReason ? (game.redealStuck ? REDEAL_STUCK_TEXT : REDEAL_TEXT[s.redealReason]) : null;
   const showSummary = over === 'done' && !hold;
 
   return (
@@ -66,26 +68,16 @@ export function App() {
               Menu
             </button>
             {menu && (
-              <>
-                <div class="menu__backdrop" onClick={() => setMenu(false)} />
-                <div class="menu__list" role="menu">
-                  <button type="button" role="menuitem" disabled={!game.canUndo} onClick={fromMenu(game.undo)}>
-                    Annuler mon dernier coup
-                  </button>
-                  <button type="button" role="menuitem" onClick={fromMenu(() => setOverlay('scores'))}>
-                    Feuille de score
-                  </button>
-                  <button type="button" role="menuitem" onClick={fromMenu(() => setOverlay('settings'))}>
-                    Paramètres
-                  </button>
-                  <button type="button" role="menuitem" onClick={fromMenu(() => setOverlay('confirm-new'))}>
-                    Nouvelle partie
-                  </button>
-                  <button type="button" role="menuitem" onClick={fromMenu(() => setOverlay('about'))}>
-                    À propos
-                  </button>
-                </div>
-              </>
+              <Menu
+                onClose={() => setMenu(false)}
+                items={[
+                  ['Annuler mon dernier coup', fromMenu(game.undo), !game.canUndo],
+                  ['Feuille de score', fromMenu(() => setOverlay('scores'))],
+                  ['Paramètres', fromMenu(() => setOverlay('settings'))],
+                  ['Nouvelle partie', fromMenu(() => setOverlay('confirm-new'))],
+                  ['À propos', fromMenu(() => setOverlay('about'))],
+                ]}
+              />
             )}
           </div>
         </nav>
@@ -101,14 +93,21 @@ export function App() {
           onOpenRule={openRule}
           onCollect={game.collectTrick}
           onBannerTap={game.skipRedeal}
+          chienPending={game.chienPending}
+          onAckChien={game.ackChien}
+          onShowCards={setShown}
         />
       </main>
 
       {game.error && (
-        <div class="toast" role="alert" onClick={game.dismissError}>
-          {game.error}
+        <div class="toast" role="alert">
+          <span>{game.error}</span>
+          <button type="button" class="btn btn--quiet" onClick={game.dismissError}>
+            OK
+          </button>
         </div>
       )}
+      {shown && <CardsPopover shown={shown} showIndex={settings.showIndex} onClose={() => setShown(null)} />}
 
       {showSummary && (
         <DealSummary
@@ -149,5 +148,24 @@ export function App() {
       )}
       {rules && <Rulebook focus={rules.focus} onClose={() => setRules(null)} />}
     </div>
+  );
+}
+
+type MenuItem = [label: string, run: () => void, disabled?: boolean];
+
+/** Top-bar menu: focus goes to the first item, Escape closes it. */
+function Menu({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
+  const ref = useDialog<HTMLDivElement>(onClose);
+  return (
+    <>
+      <div class="menu__backdrop" onClick={onClose} />
+      <div ref={ref} tabIndex={-1} class="menu__list" role="menu">
+        {items.map(([label, run, disabled]) => (
+          <button key={label} type="button" role="menuitem" disabled={disabled} onClick={run}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }

@@ -7,10 +7,9 @@ import { type Action, type GameState, IllegalAction } from '../engine/game';
 /** How long a completed trick stays on the table before it is collected (tap to collect sooner). */
 export const TRICK_HOLD_MS = 900;
 const SWEEP_MS = 350;
-/** The revealed chien stays in view at least this long when a computer player takes. */
-const CHIEN_VIEW_MS = 2500;
 const REDEAL_BANNER_MS = 1800;
 const MAX_REDEALS = 20;
+const ERROR_MS = 4000;
 
 export interface TrickHold {
   index: number;
@@ -18,6 +17,16 @@ export interface TrickHold {
 }
 
 const completedTricks = (s: GameState): number => s.tricks.filter((t) => t.winner !== null).length;
+
+/** Shown instead of redealing on its own after MAX_REDEALS cancelled deals in a row. */
+export const REDEAL_STUCK_TEXT = 'Beaucoup de donnes annulées de suite : touchez pour redistribuer.';
+
+/** A computer took Prise/Garde: the chien is shown to everyone and waits for "Continuer". */
+export function chienKey(m: Match): string | null {
+  const s = m.current;
+  const shown = s.phase === 'ecart' && (s.contract === 'prise' || s.contract === 'garde') && s.taker !== null && s.taker !== 0;
+  return shown ? `${m.deals.length}-${m.redeals}` : null;
+}
 
 export const REDEAL_TEXT: Record<NonNullable<GameState['redealReason']>, string> = {
   'all-pass': 'Tout le monde a passé : nouvelle donne.',
@@ -37,8 +46,12 @@ export function useMatch(speedMs: number, paused = false) {
   });
   const [hold, setHold] = useState<TrickHold | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [chienSeen, setChienSeen] = useState<string | null>(null);
+  const [redealStuck, setRedealStuck] = useState(false);
   const seen = useRef(completedTricks(match.current));
   const redeals = useRef(0);
+  const chien = chienKey(match);
+  const chienPending = chien !== null && chien !== chienSeen;
 
   const commit = (next: Match) => {
     const done = completedTricks(next.current);
@@ -52,12 +65,16 @@ export function useMatch(speedMs: number, paused = false) {
   // Computer seats.
   const holding = hold !== null;
   useEffect(() => {
-    if (paused || holding || !needsComputer(match)) return;
-    const s = match.current;
-    const delay = s.phase === 'ecart' && (s.contract === 'prise' || s.contract === 'garde') ? Math.max(CHIEN_VIEW_MS, speedMs) : speedMs;
-    const t = setTimeout(() => commit(stepComputer(match)), delay);
+    if (paused || holding || chienPending || !needsComputer(match)) return;
+    const t = setTimeout(() => commit(stepComputer(match)), speedMs);
     return () => clearTimeout(t);
-  }, [match, holding, speedMs, paused]);
+  }, [match, holding, speedMs, paused, chienPending]);
+
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), ERROR_MS);
+    return () => clearTimeout(t);
+  }, [error]);
 
   // Completed trick: visible, then swept to the winner.
   useEffect(() => {
@@ -71,11 +88,17 @@ export function useMatch(speedMs: number, paused = false) {
   useEffect(() => {
     if (!redealing) {
       redeals.current = 0;
+      setRedealStuck(false);
       return;
     }
     if (paused) return;
+    if (redeals.current >= MAX_REDEALS) {
+      setRedealStuck(true); // the banner now asks for a tap (skipRedeal)
+      return;
+    }
     const t = setTimeout(() => {
-      if (redeals.current++ < MAX_REDEALS) commit(nextDeal(match));
+      redeals.current++;
+      commit(nextDeal(match));
     }, REDEAL_BANNER_MS);
     return () => clearTimeout(t);
   }, [match, redealing, paused]);
@@ -84,6 +107,9 @@ export function useMatch(speedMs: number, paused = false) {
     match,
     hold,
     error,
+    chienPending,
+    ackChien: () => setChienSeen(chien),
+    redealStuck,
     dismissError: () => setError(null),
     collectTrick: () => {
       if (hold && !hold.sweeping) setHold({ ...hold, sweeping: true });
@@ -105,7 +131,9 @@ export function useMatch(speedMs: number, paused = false) {
     canUndo: match.snapshots.length > 0,
     nextDeal: () => commit(nextDeal(match)),
     skipRedeal: () => {
-      if (redealing) commit(nextDeal(match));
+      if (!redealing) return;
+      redeals.current = 0;
+      commit(nextDeal(match));
     },
     newGame: () => {
       clear();

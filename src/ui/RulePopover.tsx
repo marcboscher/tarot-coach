@@ -1,5 +1,6 @@
 import type { Forbidden } from '../engine/legality';
 import type { RuleId } from '../rules/rulebook';
+import { useDialog } from './useDialog';
 
 export interface RulePopoverProps {
   forbidden: Forbidden;
@@ -9,9 +10,10 @@ export interface RulePopoverProps {
 
 /** Explains why a card cannot be played (or discarded), with a link to the rule. */
 export function RulePopover({ forbidden, onOpenRule, onClose }: RulePopoverProps) {
+  const ref = useDialog<HTMLDivElement>(onClose);
   return (
     <div class="popover-backdrop" onClick={onClose}>
-      <div class="popover" role="alertdialog" aria-live="polite" onClick={(e) => e.stopPropagation()}>
+      <div ref={ref} tabIndex={-1} class="popover" role="alertdialog" aria-modal="true" aria-live="polite" onClick={(e) => e.stopPropagation()}>
         <p class="popover__msg">{forbidden.message}</p>
         <div class="popover__actions">
           <button

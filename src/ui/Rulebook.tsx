@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { RULEBOOK, type RuleId } from '../rules/rulebook';
+import { useDialog } from './useDialog';
 
 /** `**bold**` spans as JSX (no HTML injection). */
 function inline(text: string): ComponentChildren[] {
@@ -42,12 +43,13 @@ export interface RulebookProps {
 }
 
 export function Rulebook({ focus, onClose }: RulebookProps) {
+  const ref = useDialog<HTMLDivElement>(onClose);
   useEffect(() => {
     if (focus) document.getElementById(focus)?.scrollIntoView?.({ block: 'start' });
   }, [focus]);
 
   return (
-    <div class="screen" role="dialog" aria-label="Règles du Tarot">
+    <div ref={ref} tabIndex={-1} class="screen" role="dialog" aria-modal="true" aria-label="Règles du Tarot">
       <header class="screen__head">
         <h1>Règles du Tarot</h1>
         <button type="button" class="btn" onClick={onClose}>
