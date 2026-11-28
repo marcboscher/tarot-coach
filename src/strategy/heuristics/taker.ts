@@ -3,8 +3,8 @@ import { MULT } from '../../engine/scoring';
 import { capitalize, cardList, frList, withArticle } from '../fr';
 import type { Heuristic, PlayCtx } from './index';
 import {
-  SUIT_NAMES, chelemInProgress, fmtPts, isMaster, longSuit, masterTrumps, myTrumps, plural, reason,
-  seatLabel, sideLosers, sideSuits, trickPoints, uncontrolledSuits, winRisk, winsNow,
+  type OppTrumps, SUIT_NAMES, chelemInProgress, fmtPts, isMaster, longSuit, masterTrumps, myTrumps, oppTrumps,
+  oppTrumpsText, plural, reason, seatLabel, sideLosers, sideSuits, trickPoints, uncontrolledSuits, winRisk, winsNow,
 } from './util';
 
 // Taker card-play heuristics (KB §3.2 TKR-xx, §7 MIS-06).
@@ -18,24 +18,60 @@ import {
 
 const ENDGAME_FROM = 13; // last 6 tricks
 
+/** Trumps the defence may still hold (never counts trumps that can only be in an unseen chien). */
 function out(ctx: PlayCtx): number {
-  return ctx.inf.trumpsOut;
+  return oppTrumps(ctx).n;
 }
 
-/** Petit with few trumps around it (KB §6.1 T7): at most 5 trumps, or no more than the trumps still out. */
+/** My trumps after the écart: those in hand plus those I have played. */
+function trumpsAtStart(ctx: PlayCtx): number {
+  const played = ctx.info.tricks.flatMap((t) => t.cards).filter((p) => p.seat === ctx.info.seat && isTrump(p.card)).length;
+  return myTrumps(ctx).length + played;
+}
+
+/**
+ * Petit unprotected (KB §6.1 T7): at most 5 trumps after the écart (Petit included), or now no more trumps
+ * than one defender probably holds.
+ */
 function petitThreatened(ctx: PlayCtx): boolean {
-  const n = myTrumps(ctx).length;
-  return ctx.info.hand.includes('T01') && out(ctx) > 0 && (n <= 5 || n <= out(ctx));
+  const t = oppTrumps(ctx);
+  return ctx.info.hand.includes('T01') && t.n > 0 && (trumpsAtStart(ctx) <= 5 || myTrumps(ctx).length <= t.perHolder);
 }
 
-/** Strong-hand test of TKR-01: more trumps than the defence and every side suit headed by a master. */
-function drawTrumpsNow(ctx: PlayCtx): boolean {
-  return myTrumps(ctx).length > out(ctx) && uncontrolledSuits(ctx).length === 0;
+/** Trump control: at least twice the trumps of a defender holding his share (KB TKR-06: ~4 each; §6.1 T1). */
+function trumpControl(ctx: PlayCtx, t: OppTrumps): boolean {
+  return myTrumps(ctx).length >= 2 * t.perHolder;
 }
 
 /** GEN-10 closing condition (no hedging needed then). */
 function canClose(ctx: PlayCtx): boolean {
   return masterTrumps(ctx).length >= out(ctx) && sideLosers(ctx).length === 0;
+}
+
+/**
+ * One verdict on leading trumps now, so TKR-01/04/05/06/07/15 never argue on the same card:
+ * 'draw' (TKR-01, then TKR-04/06/15 pick the trump), 'losers' (TKR-05), 'suits' (TKR-07), null (no opinion).
+ */
+function trumpPlan(ctx: PlayCtx): 'draw' | 'losers' | 'suits' | null {
+  const t = oppTrumps(ctx);
+  if (t.n === 0) return null;
+  if (canClose(ctx)) return 'draw';
+  const control = trumpControl(ctx, t);
+  if (!control) return sideLosers(ctx).length > 0 ? 'losers' : null;
+  return uncontrolledSuits(ctx).length > 0 ? 'suits' : 'draw';
+}
+
+function perDefenderText(t: OppTrumps): string {
+  return t.holders.length > 1 && t.n > t.holders.length ? `, soit environ ${t.perHolder} par défenseur s'ils sont répartis` : '';
+}
+
+function myPoignee(ctx: PlayCtx): boolean {
+  return ctx.info.poignees.some((p) => p.seat === ctx.info.seat);
+}
+
+/** TKR-15's condition: Petit out, ≥ 3 master trumps, no poignée of mine (TKR-06 rules then). */
+function huntingPetit(ctx: PlayCtx): boolean {
+  return !ctx.info.hand.includes('T01') && ctx.inf.oudlersOut.includes('T01') && masterTrumps(ctx).length >= 3 && !myPoignee(ctx);
 }
 
 function suitNames(suits: Suit[]): string {
@@ -50,8 +86,9 @@ function petitAuBout(ctx: PlayCtx): number {
 const TKR_01: Heuristic = {
   id: 'TKR-01', role: 'taker', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (!isTrump(card) || card === 'T01' || out(ctx) === 0 || !drawTrumpsNow(ctx)) return null;
-    return reason(this, `Main forte : ${myTrumps(ctx).length} atouts contre ${out(ctx)} dehors, et chacune de vos couleurs est tenue par une carte maîtresse. Tirez atout pour vider la défense.`, 18);
+    if (!isTrump(card) || card === 'T01' || trumpPlan(ctx) !== 'draw') return null;
+    const t = oppTrumps(ctx);
+    return reason(this, `Main forte : vous avez ${myTrumps(ctx).length} atouts et ${oppTrumpsText(t)}${perDefenderText(t)} ; chacune de vos couleurs est tenue par une carte maîtresse. Tirez atout pour vider la défense.`, 18);
   },
 };
 
@@ -73,7 +110,7 @@ const TKR_02: Heuristic = {
 const TKR_03: Heuristic = {
   id: 'TKR-03', role: 'taker', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (card === 'EX' || isTrump(card) || out(ctx) === 0 || drawTrumpsNow(ctx)) return null;
+    if (card === 'EX' || isTrump(card) || out(ctx) === 0 || trumpPlan(ctx) === 'draw') return null;
     const suit = longSuit(ctx);
     if (suit === null || suitOf(card) !== suit) return null;
     const cards = sideSuits(ctx).get(suit)!;
@@ -91,15 +128,14 @@ const TKR_03: Heuristic = {
 const TKR_04: Heuristic = {
   id: 'TKR-04', role: 'taker', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (!isTrump(card) || card === 'T01' || out(ctx) === 0 || canClose(ctx)) return null;
-    if (ctx.info.poignees.some((p) => p.seat === ctx.info.seat)) return null; // TKR-06
+    if (!isTrump(card) || card === 'T01' || trumpPlan(ctx) !== 'draw' || canClose(ctx)) return null;
+    if (myPoignee(ctx) || huntingPetit(ctx)) return null; // TKR-06, TKR-15
     const masters = masterTrumps(ctx);
-    if (masters.length >= out(ctx)) return null;
     if (masters.includes(card)) {
-      return reason(this, `Ne sortez pas ${withArticle(card)} d'entrée : il reste ${plural(out(ctx), 'atout')} dehors. Jouez d'abord un atout moyen pour voir où ils sont.`, -8);
+      return reason(this, `Ne sortez pas encore ${withArticle(card)} : ${oppTrumpsText(oppTrumps(ctx))} et vos maîtres ne suffisent pas à tous les tirer. Jouez d'abord un atout moyen pour voir comment ils sont répartis.`, -8);
     }
     const r = rankOf(card);
-    if (r < 10 || r > 15) return null;
+    if (r < 10 || r > 13) return null;
     return reason(this, `${capitalize(withArticle(card))} est un atout moyen : jouez-le « pour voir » et gardez vos gros atouts pour la suite.`, 6);
   },
 };
@@ -108,11 +144,10 @@ const TKR_04: Heuristic = {
 const TKR_05: Heuristic = {
   id: 'TKR-05', role: 'taker', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (!isTrump(card) || out(ctx) === 0) return null;
-    const n = myTrumps(ctx).length;
+    if (!isTrump(card) || trumpPlan(ctx) !== 'losers') return null;
+    const t = oppTrumps(ctx);
     const losers = sideLosers(ctx);
-    if (n > out(ctx) || losers.length === 0) return null;
-    return reason(this, `Vous avez ${n} atouts contre ${out(ctx)} dehors : en tirant atout maintenant, vous n'en aurez plus pour couper avant d'avoir purgé vos perdantes (${cardList(losers.slice(0, 3))}).`, -25);
+    return reason(this, `Vous avez ${myTrumps(ctx).length} atouts et ${oppTrumpsText(t)}${perDefenderText(t)} : pas assez pour les épuiser et garder des coupes. Purgez d'abord vos perdantes (${cardList(losers.slice(0, 3))}) avant de tirer atout.`, -20);
   },
 };
 
@@ -120,8 +155,7 @@ const TKR_05: Heuristic = {
 const TKR_06: Heuristic = {
   id: 'TKR-06', role: 'taker', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (!isTrump(card) || card === 'T01' || out(ctx) === 0) return null;
-    if (!ctx.info.poignees.some((p) => p.seat === ctx.info.seat)) return null;
+    if (!isTrump(card) || card === 'T01' || trumpPlan(ctx) !== 'draw' || canClose(ctx) || !myPoignee(ctx)) return null;
     const mine = myTrumps(ctx);
     const top4 = [...mine, ...ctx.inf.unseen.filter(isTrump)].sort((a, b) => rankOf(b) - rankOf(a)).slice(0, 4);
     const held = top4.filter((c) => mine.includes(c));
@@ -143,9 +177,8 @@ const TKR_06: Heuristic = {
 const TKR_07: Heuristic = {
   id: 'TKR-07', role: 'taker', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (!isTrump(card) || out(ctx) === 0) return null;
+    if (!isTrump(card) || trumpPlan(ctx) !== 'suits') return null;
     const unc = uncontrolledSuits(ctx);
-    if (myTrumps(ctx).length <= out(ctx) || unc.length === 0) return null; // few trumps: TKR-05
     return reason(this, `Vous ne tenez pas ${suitNames(unc)} : tirer atout maintenant laisserait la défense se défausser de ses points sans risque. Purgez d'abord ${unc.length > 1 ? 'ces couleurs' : 'cette couleur'}.`, -12);
   },
 };
@@ -156,10 +189,11 @@ const TKR_08: Heuristic = {
   score(ctx, card) {
     if (card === 'EX' || isTrump(card) || out(ctx) === 0 || ctx.trickNo > 9) return null;
     const cards = sideSuits(ctx).get(suitOf(card) as Suit)!;
-    if (cards.length > 2 || !cards.some((c) => rankOf(c) >= 13)) return null;
+    // KB names the singleton Roi and the honour doubleton; a Dame without her Roi is no reliable entry (GEN-09).
+    if (cards.length > 2 || !cards.some((c) => rankOf(c) === 14)) return null;
     const text = cards.length === 1
       ? `${capitalize(withArticle(card))} sec est une entrée : ne l'entamez pas, gardez-le pour reprendre la main plus tard.`
-      : `${capitalize(cardList(cards))} forment un doubleton d'honneur : n'entamez pas cette couleur, gardez-la comme entrée pour reprendre la main plus tard.`;
+      : `${capitalize(cardList(cards))} forment un doubleton d'honneur : n'entamez pas cette couleur, gardez le Roi comme entrée pour reprendre la main plus tard.`;
     return reason(this, text, -10);
   },
 };
@@ -188,7 +222,7 @@ const TKR_13: Heuristic = {
   id: 'TKR-13', role: 'taker', phase: 'endgame', confidence: 'sourced',
   score(ctx, card) {
     if (card !== 'T01' || ctx.trickNo < ENDGAME_FROM || ctx.trickNo >= 18 || out(ctx) > 0 || chelemInProgress(ctx)) return null;
-    return reason(this, `Plus aucun atout dehors : le Petit ne peut plus être pris. Gardez-le pour le dernier pli (Petit au bout, ${petitAuBout(ctx)} points).`, -20);
+    return reason(this, `La défense n'a plus d'atout : le Petit ne peut plus être pris. Gardez-le pour le dernier pli (Petit au bout, ${petitAuBout(ctx)} points).`, -20);
   },
 };
 
@@ -198,19 +232,20 @@ const TKR_14: Heuristic = {
   score(ctx, card) {
     if (card !== 'T01' || out(ctx) === 0) return null;
     if (ctx.trick.length === 0) {
-      return reason(this, `N'entamez pas le Petit : il reste ${plural(out(ctx), 'atout')} dehors et n'importe lequel le prendrait.`, -40);
+      return reason(this, `N'entamez pas le Petit : ${oppTrumpsText(oppTrumps(ctx))}, et n'importe lequel le prendrait.`, -40);
     }
-    if (!petitThreatened(ctx) || !winsNow(ctx, card)) return null;
-    const why = `Votre Petit est peu protégé (${myTrumps(ctx).length} atouts contre ${out(ctx)} dehors)`;
-    const pts = trickPoints(ctx);
+    if (!winsNow(ctx, card)) return null;
     const risk = winRisk(ctx, card);
-    if (risk.kind === 'sure') {
-      return reason(this, `${why} : coupez avec lui maintenant, personne après vous ne peut surcouper. Vous sauvez l'oudler dans un pli de ${fmtPts(pts + 4.5)}.`, 40);
-    }
     if (risk.kind === 'threat') {
       return reason(this, `Ne coupez pas avec le Petit : ${seatLabel(ctx, risk.seat)} n'a plus de cette couleur et peut surcouper.`, -30);
     }
-    return reason(this, `${why} : coupez avec lui tant que les joueurs suivants fournissent probablement encore la couleur.`, 20);
+    // Only a sure ruff is recommended: an opponent behind may still over-ruff otherwise.
+    if (risk.kind === 'possible') {
+      return reason(this, "Ne risquez pas le Petit : un joueur après vous peut peut-être encore surcouper. Coupez-le seulement quand personne derrière ne le peut.", -5);
+    }
+    if (!petitThreatened(ctx)) return null;
+    const why = `Votre Petit est peu protégé (${plural(myTrumps(ctx).length, 'atout')} en main, et ${oppTrumpsText(oppTrumps(ctx))})`;
+    return reason(this, `${why} : coupez avec lui maintenant, personne après vous ne peut surcouper. Vous sauvez l'oudler dans un pli de ${fmtPts(trickPoints(ctx) + 4.5)}.`, 40);
   },
 };
 
@@ -218,9 +253,9 @@ const TKR_14: Heuristic = {
 const TKR_15: Heuristic = {
   id: 'TKR-15', role: 'taker', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (!isTrump(card) || !ctx.inf.oudlersOut.includes('T01') || out(ctx) === 0) return null;
+    if (!isTrump(card) || trumpPlan(ctx) !== 'draw' || !huntingPetit(ctx)) return null;
     const masters = masterTrumps(ctx);
-    if (!masters.includes(card) || masters.length < 3 || uncontrolledSuits(ctx).length > 0) return null;
+    if (!masters.includes(card)) return null;
     return reason(this, `Le Petit n'est pas tombé et vous tenez ${cardList(masters)} : chassez-le avec vos atouts maîtres, vos couleurs sont sûres.`, 15);
   },
 };
@@ -246,7 +281,7 @@ const MIS_06: Heuristic = {
   score(ctx, card) {
     if (card !== 'T01' || ctx.trickNo < ENDGAME_FROM || ctx.trickNo >= 18 || out(ctx) === 0) return null;
     if (petitThreatened(ctx) || chelemInProgress(ctx) || !winsNow(ctx, card) || winRisk(ctx, card).kind !== 'sure') return null;
-    return reason(this, `Il reste ${plural(out(ctx), 'atout')} dehors : prenez ce pli avec le Petit maintenant. Le Petit au bout ne rapporte que ${petitAuBout(ctx)} points, et s'il est pris la défense gagne la prime et l'oudler.`, 25);
+    return reason(this, `${capitalize(oppTrumpsText(oppTrumps(ctx)))} : prenez ce pli avec le Petit maintenant. Le Petit au bout ne rapporte que ${petitAuBout(ctx)} points, et s'il est pris la défense gagne la prime et l'oudler.`, 25);
   },
 };
 

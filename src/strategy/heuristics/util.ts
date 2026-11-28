@@ -147,9 +147,9 @@ export function longSuit(ctx: PlayCtx, min = 4): Suit | null {
   return best;
 }
 
-/** My trumps that no unseen trump outranks. */
+/** My trumps that no unseen trump outranks, highest first. */
 export function masterTrumps(ctx: PlayCtx): CardId[] {
-  return myTrumps(ctx).filter((c) => isMaster(ctx, c));
+  return myTrumps(ctx).filter((c) => isMaster(ctx, c)).sort((a, b) => rankOf(b) - rankOf(a));
 }
 
 export function plural(n: number, word: string): string {
@@ -164,4 +164,39 @@ export function chelemInProgress(ctx: PlayCtx): boolean {
   if (ctx.info.chelemAnnounced) return true;
   const done = ctx.info.tricks.filter((t) => t.winner !== null);
   return ctx.trickNo >= 14 && done.every((t) => t.winner === ctx.info.taker);
+}
+
+/** What I can say about the trumps my opponents still hold. */
+export interface OppTrumps {
+  /** Unseen trumps that some opponent may actually hold (voids, ceilings and known holders respected). */
+  n: number;
+  /** False when some of those may instead be in an unseen chien (Garde Sans / Garde Contre): `n` is then a maximum. */
+  exact: boolean;
+  /** Opponents who may still hold a trump. */
+  holders: number[];
+  /** Balanced estimate of one holder's trumps: ceil(n / holders). 0 when nobody can hold one. */
+  perHolder: number;
+}
+
+export function oppTrumps(ctx: PlayCtx): OppTrumps {
+  const opps = opponents(ctx);
+  const trumps = ctx.inf.unseen.filter(isTrump);
+  const held = trumps.filter((c) => opps.some((o) => mayHoldTrump(ctx, o, c)));
+  const holders = opps.filter((o) => held.some((c) => mayHoldTrump(ctx, o, c)));
+  const chienHidden = ctx.info.contract === 'garde_sans' || ctx.info.contract === 'garde_contre';
+  // From the taker's seat with the chien seen, every unseen card is in a defender's hand.
+  const exact = ctx.role === 'taker' && !chienHidden;
+  return { n: held.length, exact, holders, perHolder: holders.length === 0 ? 0 : Math.ceil(held.length / holders.length) };
+}
+
+function mayHoldTrump(ctx: PlayCtx, seat: number, c: CardId): boolean {
+  if (ctx.inf.voids[seat]?.has('T')) return false;
+  const ceiling = ctx.inf.trumpCeiling[seat];
+  return (ceiling === null || rankOf(c) <= ceiling) && couldHold(ctx, seat, c);
+}
+
+/** "la défense a encore 5 atouts" / "la défense a au plus 5 atouts (d'autres sont peut-être au chien)". */
+export function oppTrumpsText(t: OppTrumps, who = 'la défense'): string {
+  if (t.n === 0) return `${who} n'a plus d'atout`;
+  return t.exact ? `${who} a encore ${plural(t.n, 'atout')}` : `${who} a au plus ${plural(t.n, 'atout')} (d'autres sont peut-être au chien)`;
 }

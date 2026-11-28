@@ -4,7 +4,7 @@ import { capitalize, cardList, withArticle } from '../fr';
 import type { Heuristic, PlayCtx } from './index';
 import {
   SUIT_NAMES, chelemInProgress, fmtPts, isMaster, isOpponent, masterTrumps, mayHoldTrumpAbove,
-  opponents, plural, reason, seatLabel, sideLosers, winRisk, winsNow,
+  oppTrumps, oppTrumpsText, opponents, plural, reason, seatLabel, sideLosers, winRisk, winsNow,
 } from './util';
 
 // Card-play heuristics for any role (KB §5 GEN-xx, §7 MIS-05), plus the taker's closing rule GEN-10.
@@ -40,7 +40,7 @@ const GEN_01: Heuristic = {
     const suit = suitOf(card) as Suit;
     const ruffer = opponents(ctx).find((o) => ctx.inf.voids[o]?.has(suit) && mayHoldTrumpAbove(ctx, o, 0));
     if (ruffer === undefined) return null;
-    return reason(this, `${capitalize(who(ctx, ruffer))} n'a plus de ${SUIT_NAMES[suit]} (il n'a pas fourni) et peut encore avoir de l'atout : il couperait ${withArticle(card)} (${fmtPts(points(card))}).`, -points(card) * 4);
+    return reason(this, `${capitalize(who(ctx, ruffer))} n'a plus de ${SUIT_NAMES[suit]} (il n'a pas fourni) et peut encore avoir de l'atout : il pourrait couper ${withArticle(card)} (${fmtPts(points(card))}).`, -points(card) * 4);
   },
 };
 
@@ -108,14 +108,14 @@ const GEN_05: Heuristic = {
 const GEN_10: Heuristic = {
   id: 'GEN-10', role: 'taker', phase: 'lead', confidence: 'own',
   score(ctx, card) {
-    if (!isTrump(card) && card !== 'EX' && ctx.inf.trumpsOut === 0 && sideLosers(ctx).length === 0 && !ctx.info.hand.some((c) => isTrump(c) && !isMaster(ctx, c))) {
-      return reason(this, 'Plus aucun atout dehors et toutes vos cartes sont maîtresses : déroulez, chaque pli est à vous.', 10);
+    const t = oppTrumps(ctx);
+    if (!isTrump(card) && card !== 'EX' && t.n === 0 && sideLosers(ctx).length === 0) {
+      return reason(this, "La défense n'a plus d'atout et toutes vos cartes de couleur sont maîtresses : déroulez, chaque pli est à vous.", 10);
     }
     if (!isTrump(card)) return null;
-    const out = ctx.inf.trumpsOut;
     const masters = masterTrumps(ctx);
-    if (out === 0 || !masters.includes(card) || masters.length < out || sideLosers(ctx).length > 0) return null;
-    return reason(this, `Fermez : il reste ${plural(out, 'atout')} dehors et vous avez ${plural(masters.length, 'atout')} ${masters.length > 1 ? 'maîtres' : 'maître'}. Tirez-les avec ${cardList(masters.slice(0, out))} ; ensuite toutes vos cartes sont maîtresses.`, 25);
+    if (t.n === 0 || !masters.includes(card) || masters.length < t.n || sideLosers(ctx).length > 0) return null;
+    return reason(this, `Fermez : ${oppTrumpsText(t)} et vous avez ${plural(masters.length, 'atout')} ${masters.length > 1 ? 'maîtres' : 'maître'}. Tirez-les avec ${cardList(masters.slice(0, t.n))} ; ensuite toutes vos cartes sont maîtresses.`, 25);
   },
 };
 
@@ -127,8 +127,11 @@ const MIS_05: Heuristic = {
     if (ctx.role === 'taker' && chelemInProgress(ctx)) return null; // TKR-18
     const left = ctx.info.hand.length;
     if (left > 4 || left < 2) return null;
-    const w = left === 4 ? 15 : left === 3 ? 30 : 45;
-    return reason(this, `Il ne reste que ${left} plis : jouez l'Excuse maintenant. Gardée jusqu'au dernier pli, elle irait au camp qui gagne ce pli, souvent l'adversaire.`, w);
+    // The real deadline is trick 17 (2 cards left); before that it is only a reminder.
+    if (left === 2) {
+      return reason(this, "Dernière occasion : jouez l'Excuse maintenant. Gardée pour le dernier pli, elle irait au camp qui gagne ce pli, souvent l'adversaire.", 40);
+    }
+    return reason(this, `Il ne reste que ${left} plis : pensez à placer l'Excuse sur un pli que vous ne gagnerez pas, avant le dernier.`, left === 3 ? 6 : 4);
   },
 };
 

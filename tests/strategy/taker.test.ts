@@ -56,13 +56,17 @@ describe('brief situations', () => {
     expect(reasonIds(ctx, 'EX')).toContain('MIS-05');
   });
 
-  it('Excuse at trick 16 also beats a cheap winning trump in last seat', () => {
-    const ctx = buildCtx({
-      seat: 2, taker: 0, hand: ['EX', 'T05', 'T09'],
+  it('MIS-05 is only a nudge with 3 cards left: a cheap winning trump still wins the trick; at trick 17 the Excuse goes', () => {
+    const spec = {
+      seat: 2, taker: 0,
       trick: [{ seat: 3, card: 'H04' }, { seat: 0, card: 'H12' }, { seat: 1, card: 'H09' }],
-      emptyTricks: 15,
-    });
-    expect(best(ctx).card).toBe('EX');
+    };
+    const t16 = buildCtx({ ...spec, hand: ['EX', 'T05', 'T09'], emptyTricks: 15 });
+    expect(best(t16).card).toBe('T05');
+    expect(reasonOf(t16, 'EX', 'MIS-05')!.weight).toBeLessThanOrEqual(8);
+    const t17 = buildCtx({ ...spec, hand: ['EX', 'T05'], emptyTricks: 16 });
+    expect(best(t17).card).toBe('EX');
+    expect(reasonOf(t17, 'EX', 'MIS-05')!.weight).toBeGreaterThanOrEqual(30);
   });
 });
 
@@ -159,3 +163,102 @@ describe('Excuse (TKR-12, TKR-18)', () => {
     expect(best(ctx).card).not.toBe('EX');
   });
 });
+
+// A Garde taker at trick 1: 10 trumps, a Roi in every suit; the chien showed the 3 d'atout.
+const STRONG_HAND = ['T21', 'T20', 'T19', 'T18', 'T16', 'T14', 'T12', 'T10', 'T08', 'T05', 'S14', 'S13', 'S05', 'H14', 'H06', 'D14', 'D03', 'C14'];
+const STRONG_CHIEN = ['T03', 'S02', 'H02', 'D02', 'C02', 'C03'];
+const TRUMP_PLAN_IDS = ['TKR-01', 'TKR-04', 'TKR-05', 'TKR-06', 'TKR-07', 'TKR-15', 'GEN-10'];
+
+describe('trump control is judged per defender (review fix 1-2)', () => {
+  it('10 trumps against 10 in defence (~4 each), all suits held: draw trumps (TKR-01), no TKR-05', () => {
+    const ctx = buildCtx({ hand: STRONG_HAND, chienSeen: STRONG_CHIEN, myEcart: ['S02', 'H02', 'D02', 'C02', 'C03', 'S01'] });
+    expect(isTrumpLeadBest(ctx)).toBe(true);
+    const r = reasonOf(ctx, 'T14', 'TKR-01')!;
+    expect(r.weight).toBeGreaterThan(0);
+    expect(r.text).toContain('la défense a encore 10 atouts');
+    expect(r.text).toContain('environ 4 par défenseur');
+    for (const c of ctx.legal) expect(reasonIds(ctx, c)).not.toContain('TKR-05');
+  });
+
+  it('trump-plan heuristics never disagree in sign on the same card', () => {
+    const situations = [
+      buildCtx({ hand: STRONG_HAND, chienSeen: STRONG_CHIEN }),
+      buildCtx({ hand: STRONG_HAND, chienSeen: STRONG_CHIEN, poignees: [{ seat: 0, cards: STRONG_HAND.slice(0, 10), size: 'simple' }] }),
+      buildCtx({ hand: ['T21', 'T19', 'T17', 'T15', 'T13', 'T11', 'T09', 'T07', 'T04', 'T02', 'S14', 'S08', 'H14', 'H05', 'D12', 'D04', 'C14', 'C06'], poignees: [{ seat: 0, cards: ['T21', 'T19', 'T17', 'T15', 'T13', 'T11', 'T09', 'T07', 'T04', 'T02'], size: 'simple' }] }),
+      buildCtx({ hand: ['T20', 'T15', 'T08', 'T04', 'H14', 'H11', 'H07', 'H05', 'H03', 'D06', 'C08'], emptyTricks: 2 }),
+      buildCtx({ hand: ['T21', 'T20', 'T19', 'T12', 'T10', 'T08', 'T06', 'T02', 'S14', 'S07', 'H13', 'H04', 'D14', 'C14'], emptyTricks: 4 }),
+    ];
+    for (const ctx of situations) {
+      for (const c of ctx.legal) {
+        const signs = scoreCard(ctx, c, ALL).reasons.filter((r) => TRUMP_PLAN_IDS.includes(r.id)).map((r) => Math.sign(r.weight));
+        expect(new Set(signs).size, `${c}: ${reasonIds(ctx, c).join(',')}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('a 9-trump hand with the 21-20-19 does not call its Petit unprotected; prefers a sure T19 when second', () => {
+    const ctx = buildCtx({
+      hand: ['T21', 'T20', 'T19', 'T15', 'T12', 'T09', 'T07', 'T04', 'T01', 'H14', 'H05', 'D13', 'D06', 'C04'],
+      trick: [{ seat: 3, card: 'S05' }],
+      emptyTricks: 4, emptyWinner: 3,
+    });
+    expect(ctx.seatPosition).toBe(1);
+    const r = reasonOf(ctx, 'T01', 'TKR-14')!;
+    expect(r.weight).toBeLessThan(0);
+    expect(r.text).not.toMatch(/peu protégé/);
+    expect(best(ctx).card).toBe('T19');
+  });
+
+  it('a threatened Petit is not pushed to ruff when players behind may still over-ruff', () => {
+    const ctx = buildCtx({
+      hand: ['T01', 'T07', 'T12', 'H03', 'H08', 'D04', 'D09'],
+      trick: [{ seat: 2, card: 'S05' }, { seat: 3, card: 'S09' }],
+      emptyTricks: 3,
+    });
+    expect(reasonOf(ctx, 'T01', 'TKR-14')!.weight).toBeLessThan(0);
+    expect(best(ctx).card).not.toBe('T01');
+  });
+
+  it('MIS-06 is reachable: protected Petit in the endgame, sure ruff → cash it', () => {
+    const ctx = buildCtx({
+      hand: ['T01', 'T16', 'T18', 'T19', 'T20'],
+      completed: [[{ seat: 0, card: 'T02' }, { seat: 1, card: 'T03' }, { seat: 2, card: 'T04' }, { seat: 3, card: 'T05' }],
+        [{ seat: 0, card: 'T06' }, { seat: 1, card: 'T07' }, { seat: 2, card: 'T08' }, { seat: 3, card: 'T09' }]],
+      emptyTricks: 11,
+      trick: [{ seat: 1, card: 'S05' }, { seat: 2, card: 'S09' }, { seat: 3, card: 'S11' }],
+    });
+    expect(ctx.trickNo).toBe(14);
+    expect(reasonOf(ctx, 'T01', 'MIS-06')!.weight).toBeGreaterThan(0);
+    expect(best(ctx).card).toBe('T01');
+  });
+});
+
+describe('Garde Sans: counts never include trumps that can only be in the chien (review fix 4)', () => {
+  const allVoid = [{ seat: 0, card: 'T02' }, { seat: 1, card: 'S02' }, { seat: 2, card: 'S03' }, { seat: 3, card: 'S04' }];
+
+  it('every defender proven void in trumps: the Petit is safe (TKR-13), and leading it is not called a loss', () => {
+    const ctx = buildCtx({ contract: 'garde_sans', hand: ['T01', 'T21', 'H14', 'H13'], completed: [allVoid], emptyTricks: 13 });
+    expect(ctx.inf.trumpsOut).toBeGreaterThan(0); // unseen chien trumps
+    expect(reasonOf(ctx, 'T01', 'TKR-14')).toBeUndefined();
+    expect(reasonOf(ctx, 'T01', 'TKR-13')!.text).toContain("La défense n'a plus d'atout");
+  });
+
+  it('chien unseen: trump counts are stated as a maximum', () => {
+    const ctx = buildCtx({ contract: 'garde_sans', hand: ['T01', 'T07', 'H03', 'H08', 'D04'], emptyTricks: 4 });
+    const r = reasonOf(ctx, 'T01', 'TKR-14')!;
+    expect(r.weight).toBeLessThan(0);
+    expect(r.text).toMatch(/au plus \d+ atouts \(d'autres sont peut-être au chien\)/);
+  });
+});
+
+describe('TKR-08 entries (review fix 6)', () => {
+  it('a singleton Roi is an entry; a singleton Dame is not', () => {
+    const ctx = buildCtx({ hand: ['T10', 'T08', 'S14', 'D13', 'H07', 'H05', 'H04', 'C03'], emptyTricks: 1 });
+    expect(reasonOf(ctx, 'S14', 'TKR-08')!.text).toContain('Roi de Pique sec');
+    expect(reasonOf(ctx, 'D13', 'TKR-08')).toBeUndefined();
+  });
+});
+
+function isTrumpLeadBest(ctx: PlayCtx): boolean {
+  return best(ctx).card.startsWith('T');
+}
