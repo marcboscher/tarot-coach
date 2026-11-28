@@ -1,0 +1,137 @@
+import { type CardId, type Suit, cardName, isTrump, points, rankOf, sortHand, suitOf } from '../engine/cards';
+import { ECART_SIZE, ecartRules } from '../engine/ecart';
+import type { Contract } from '../engine/scoring';
+import { SUITS, SUIT_NAMES } from './handEval';
+import type { Reason } from './types';
+
+// Écart advice from the strategy KB §3.1 (ECA-01…ECA-13) and §7 MIS-03.
+
+/** "le 7 de Pique", "la Dame de Carreau", "l'As de Cœur". */
+export function withArticle(c: CardId): string {
+  const name = cardName(c);
+  if (/^(As|Excuse)/.test(name)) return `l'${name}`;
+  return name.startsWith('Dame') ? `la ${name}` : `le ${name}`;
+}
+
+/** "a", "a et b", "a, b et c". */
+export function frList(items: string[]): string {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`;
+}
+
+const names = (cards: CardId[]) => frList(sortHand(cards).map(withArticle));
+
+/** Voids the trumps can afford: none below 7 (ECA-03/04), one at 7 or with the Petit to bring au bout (MIS-03, ECA-09), else two. */
+function maxVoids(nTrumps: number, hasPetit: boolean): number {
+  if (nTrumps < 7) return 0;
+  return nTrumps >= 8 && !hasPetit ? 2 : 1;
+}
+
+export function suggestEcart(hand24: CardId[], contract: Contract): { cards: CardId[]; reasons: Reason[] } {
+  if (contract === 'garde_sans' || contract === 'garde_contre') throw new Error(`Pas d'écart en ${contract}`);
+  const reasons: Reason[] = [];
+  const add = (id: string, text: string, weight: number, confidence: Reason['confidence'] = 'sourced', rule?: Reason['rule']) =>
+    reasons.push(rule ? { id, text, rule, weight, confidence } : { id, text, weight, confidence });
+
+  const nTrumps = hand24.filter(isTrump).length;
+  const hasPetit = hand24.includes('T01');
+  const { allowed, trumpsRequired } = ecartRules(hand24);
+  const candidates = [...allowed].filter((c) => !isTrump(c));
+  const suitCards = (s: Suit, from: readonly CardId[] = hand24) => from.filter((c) => suitOf(c) === s);
+  const hasKing = (s: Suit) => hand24.includes(`${s}14`);
+  const len = (s: Suit) => suitCards(s).length;
+
+  // Forced: every non-trump candidate goes, plus the lowest non-oudler trumps (shown).
+  if (trumpsRequired > 0) {
+    const trumps = [...allowed].filter(isTrump).sort((a, b) => rankOf(a) - rankOf(b)).slice(0, trumpsRequired);
+    const cards = sortHand([...candidates, ...trumps]);
+    add('ECART', `Vous n'avez que ${candidates.length} carte${candidates.length > 1 ? 's' : ''} hors atouts, Rois et Excuse : il faut écarter ${trumpsRequired} atout${trumpsRequired > 1 ? 's' : ''}. Donnez les plus petits (${names(trumps)}), jamais un bout ; ils seront montrés à tous.`, 0, 'sourced', 'regle.ecart');
+    if (candidates.length > 0) add('ECA-01', `Toutes vos autres cartes écartables partent : ${names(candidates)}.`, 0);
+    return { cards, reasons };
+  }
+
+  const chosen: CardId[] = [];
+  const voidsNow = () => SUITS.filter((s) => suitCards(s).every((c) => chosen.includes(c))).length;
+  const limit = maxVoids(nTrumps, hasPetit);
+
+  // ECA-02: void short dead suits first (no Roi, at most 4 cards; long suits are kept, ECA-05).
+  const voidable = SUITS.filter((s) => !hasKing(s) && len(s) >= 1 && len(s) <= 4)
+    .sort((a, b) => len(a) - len(b) || suitCards(a).reduce((t, c) => t + points(c), 0) - suitCards(b).reduce((t, c) => t + points(c), 0));
+  const voided: Suit[] = [];
+  for (const s of voidable) {
+    if (voidsNow() >= limit) break;
+    if (chosen.length + len(s) > ECART_SIZE) continue;
+    chosen.push(...suitCards(s));
+    voided.push(s);
+  }
+  for (const s of voided) {
+    add('ECA-02', `Coupe à ${SUIT_NAMES[s]} : vous écartez ${names(suitCards(s))}. Avec ${nTrumps} atouts, vous pourrez couper à ${SUIT_NAMES[s]} et prendre les points que la défense y jouera.`, 1);
+  }
+  const missedVoid = voidable.some((s) => !voided.includes(s) && len(s) + chosen.length <= ECART_SIZE);
+  if (missedVoid) {
+    if (limit === 0) {
+      add('ECA-03', `Avec ${nTrumps} atouts seulement, ne faites pas de coupe : chaque coupe vous raccourcit et la défense vous déborderait à l'atout.`, 0);
+    } else if (hasPetit && nTrumps >= 8) {
+      add('ECA-09', `Pour mener le Petit au bout, une seule coupe : il faut encore des atouts à la fin de la donne.`, 0);
+    } else {
+      add('MIS-03', `Une seule coupe avec ${nTrumps} atouts : deux coupes vous feraient déborder à l'atout, et la défense ferait tomber votre longue.`, 0);
+    }
+  }
+
+  // Fill: the least useful cards first.
+  const keep = (c: CardId): number => {
+    const s = suitOf(c) as Suit;
+    const r = rankOf(c);
+    if (hasKing(s)) return (r === 13 ? 600 : r >= 11 ? 500 : 400) + r; // King guards and K-Q-x (ECA-10).
+    if (len(s) >= 5) return 300 + r; // Long suit kept whole (ECA-05).
+    if (r >= 11) {
+      if (hand24.includes(`${s}13`) && hand24.includes(`${s}12`) && r >= 12) return 200 + r; // Small mariage (ECA-06).
+      return len(s) <= 3 ? -r : 150 + r; // Fragile honour: bank its points (ECA-07).
+    }
+    return 20 + 15 * len(s) + r; // Small cards, shortest suit first.
+  };
+  const rest = candidates.filter((c) => !chosen.includes(c)).sort((a, b) => keep(a) - keep(b) || rankOf(a) - rankOf(b));
+  for (const strict of [true, false]) {
+    for (const c of rest) {
+      if (chosen.length === ECART_SIZE) break;
+      if (chosen.includes(c)) continue;
+      const s = suitOf(c) as Suit;
+      const lastOfSuit = suitCards(s).filter((x) => !chosen.includes(x)).length === 1;
+      if (strict && lastOfSuit && voidsNow() >= limit) continue;
+      chosen.push(c);
+    }
+  }
+
+  // Explanations of the fill and of what is kept.
+  const honours = chosen.filter((c) => rankOf(c) >= 11);
+  if (honours.length > 0) {
+    const one = honours.length === 1;
+    add('ECA-07', `${cap(names(honours))} : à l'écart, ${one ? 'ses points sont' : 'leurs points sont'} à vous pour sûr ; mal ${one ? 'gardé, cet honneur serait pris' : 'gardés, ces honneurs seraient pris'} par un honneur adverse.`, 1, 'sourced', 'regle.points');
+  }
+  for (const s of SUITS) {
+    if (voided.includes(s)) continue;
+    const small = suitCards(s, chosen).filter((c) => rankOf(c) < 11);
+    if (small.length === 0) continue;
+    const left = suitCards(s).filter((c) => !chosen.includes(c)).length;
+    if (left === 0) add('ECA-02', `Vous écartez ${names(small)} : vous voilà coupé à ${SUIT_NAMES[s]}.`, 1);
+    else if (left <= 2) add('ECA-13', `Vous écartez ${names(small)} : votre ${SUIT_NAMES[s]} devient court, jouez-le tôt pour vous en débarrasser et préparer une coupe.`, 0);
+    else add('ECA-01', `Vous écartez ${names(small)} : ${small.length === 1 ? 'une petite carte' : 'des petites cartes'} à ${SUIT_NAMES[s]} qui ne ${small.length === 1 ? 'ferait' : 'feraient'} pas de pli.`, 0);
+  }
+  for (const s of SUITS) {
+    const dame = `${s}13`;
+    if (hasKing(s) && hand24.includes(dame) && !chosen.includes(dame)) {
+      add('ECA-10', `Vous gardez la Dame de ${SUIT_NAMES[s]} avec son Roi : Roi-Dame fait deux plis, surtout si la défense ouvre la couleur.`, 0);
+    } else if (hasKing(s) && len(s) >= 2 && suitCards(s).every((c) => c === `${s}14` || !chosen.includes(c)) && len(s) <= 3) {
+      add('ECA-10', `Vous gardez le Roi de ${SUIT_NAMES[s]} avec sa garde : il fera son pli au premier tour.`, 0);
+    }
+    if (len(s) >= 5 && suitCards(s, chosen).length === 0) {
+      add('ECA-05', `Vous gardez vos ${len(s)} cartes à ${SUIT_NAMES[s]} : cette longue fera tomber les atouts adverses.`, 0);
+    }
+    const mariage = !hasKing(s) && hand24.includes(`${s}13`) && hand24.includes(`${s}12`);
+    if (mariage && !chosen.includes(`${s}13`) && !chosen.includes(`${s}12`)) {
+      add('ECA-06', `Vous gardez Dame et Cavalier de ${SUIT_NAMES[s]} : une fois le Roi tombé, ce sont deux plis.`, 0);
+    }
+  }
+  return { cards: sortHand(chosen), reasons };
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
