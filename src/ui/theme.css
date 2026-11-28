@@ -30,7 +30,9 @@
   --card-radius: 4%;
   --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 
-  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  /* card index pill: a plain sans for instant legibility */
   --font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
@@ -63,7 +65,8 @@
 .card--tappable { cursor: pointer; touch-action: manipulation; }
 .card--tappable:focus-visible { outline: 3px solid var(--gilt); outline-offset: 2px; }
 .card--selected { transform: translateY(-14%); box-shadow: 0 0 0 2px var(--gilt), 0 6px 12px rgba(0, 0, 0, 0.5); }
-.card--dimmed { filter: brightness(0.55) saturate(0.7); cursor: not-allowed; }
+.card--dimmed { filter: brightness(0.55) saturate(0.7); }
+.card--dimmed.card--tappable { cursor: help; } /* tapping explains why the card is forbidden */
 
 .card__index {
   position: absolute;

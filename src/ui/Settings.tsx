@@ -1,0 +1,58 @@
+import type { Settings as SettingsData } from '../app/settings';
+import { Modal } from './Modal';
+
+const INDEX_OPTIONS: { value: SettingsData['showIndex']; label: string }[] = [
+  { value: 'auto', label: 'Cartes de couleur' },
+  { value: 'toujours', label: 'Toutes les cartes' },
+  { value: 'jamais', label: 'Jamais' },
+];
+
+const SPEED_OPTIONS: { value: number; label: string }[] = [
+  { value: 1200, label: 'Lente' },
+  { value: 700, label: 'Normale' },
+  { value: 350, label: 'Rapide' },
+];
+
+export interface SettingsProps {
+  settings: SettingsData;
+  onChange: (s: SettingsData) => void;
+  onClose: () => void;
+}
+
+export function Settings({ settings, onChange, onClose }: SettingsProps) {
+  const set = <K extends keyof SettingsData>(k: K, v: SettingsData[K]) => onChange({ ...settings, [k]: v });
+  return (
+    <Modal title="Paramètres" onClose={onClose}>
+      <fieldset class="field">
+        <legend>Index dans le coin des cartes</legend>
+        <div class="segmented">
+          {INDEX_OPTIONS.map((o) => (
+            <label key={o.value} class={settings.showIndex === o.value ? 'is-on' : ''}>
+              <input type="radio" name="showIndex" checked={settings.showIndex === o.value} onChange={() => set('showIndex', o.value)} />
+              {o.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Vitesse des joueurs</legend>
+        <div class="segmented">
+          {SPEED_OPTIONS.map((o) => (
+            <label key={o.value} class={settings.aiSpeedMs === o.value ? 'is-on' : ''}>
+              <input type="radio" name="aiSpeed" checked={settings.aiSpeedMs === o.value} onChange={() => set('aiSpeedMs', o.value)} />
+              {o.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label class="check">
+        <input type="checkbox" checked={settings.bidGuide} onChange={(e) => set('bidGuide', (e.target as HTMLInputElement).checked)} />
+        Guide des enchères <span class="soon">(bientôt disponible)</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={settings.liveFlags} onChange={(e) => set('liveFlags', (e.target as HTMLInputElement).checked)} />
+        Signaler aussitôt un coup contraire au conseil <span class="soon">(bientôt disponible)</span>
+      </label>
+    </Modal>
+  );
+}

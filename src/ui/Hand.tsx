@@ -1,0 +1,116 @@
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { CardId } from '../engine/cards';
+import { type Forbidden, type Played, legalPlays } from '../engine/legality';
+import type { RuleId } from '../rules/rulebook';
+import { CardView, type ShowIndex } from './CardView';
+import { RulePopover } from './RulePopover';
+
+/** Minimum visible width of each overlapped card (touch target). */
+export const MIN_STRIP = 44;
+const CARD_RATIO = 850 / 480;
+
+export interface HandProps {
+  cards: CardId[];
+  /** Cards already in the current trick: given (with `onPlay`) when it is the player's turn to play. */
+  trick?: Played[];
+  onPlay?: (card: CardId) => void;
+  /** Selection mode (écart, poignée): forbidden cards and the current selection. */
+  forbidden?: Record<CardId, Forbidden>;
+  selected?: ReadonlySet<CardId>;
+  onToggle?: (card: CardId) => void;
+  /** Cards to mark (e.g. the chien cards just taken into the hand). */
+  marked?: ReadonlySet<CardId>;
+  onOpenRule: (id: RuleId) => void;
+  showIndex: ShowIndex;
+}
+
+/** Card width from the viewport: large on a tablet, never so tall that the table runs out of room. */
+export function handCardWidth(vw: number, vh: number): number {
+  return Math.round(Math.min(116, Math.max(64, Math.min(vw * 0.12, vh * 0.113))));
+}
+
+/** Fewest rows such that every card keeps at least MIN_STRIP px visible; then the step between cards. */
+export function handLayout(n: number, width: number, cardW: number): { rows: number; perRow: number; step: number } {
+  for (let rows = 1; ; rows++) {
+    const perRow = Math.ceil(n / rows);
+    if (perRow <= 1) return { rows, perRow, step: cardW };
+    const step = (width - cardW) / (perRow - 1);
+    if (step >= MIN_STRIP || rows >= 4) return { rows, perRow, step: Math.floor(Math.min(step, cardW * 0.8)) };
+  }
+}
+
+function useViewport(ref: { current: HTMLElement | null }): { width: number; vw: number; vh: number } {
+  const read = () => ({
+    width: ref.current?.clientWidth || globalThis.innerWidth || 1024,
+    vw: globalThis.innerWidth || 1024,
+    vh: globalThis.innerHeight || 768,
+  });
+  const [size, setSize] = useState(read);
+  useLayoutEffect(() => {
+    const update = () => setSize(read());
+    update();
+    globalThis.addEventListener?.('resize', update);
+    const RO = (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+    const ro = RO && ref.current ? new RO(update) : null;
+    if (ro && ref.current) ro.observe(ref.current);
+    return () => {
+      globalThis.removeEventListener?.('resize', update);
+      ro?.disconnect();
+    };
+  }, []);
+  return size;
+}
+
+export function Hand({ cards, trick, onPlay, forbidden, selected, onToggle, marked, onOpenRule, showIndex }: HandProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { width, vw, vh } = useViewport(ref);
+  const [explain, setExplain] = useState<Forbidden | null>(null);
+
+  const interactive = !!(onPlay || onToggle);
+  const blocked: Record<CardId, Forbidden> = forbidden ?? (onPlay && trick ? legalPlays(cards, trick).forbidden : {});
+
+  const cardW = handCardWidth(vw, vh);
+  const { rows, perRow, step } = handLayout(cards.length, width - 8, cardW);
+  const rowList = Array.from({ length: rows }, (_, r) => cards.slice(r * perRow, (r + 1) * perRow)).filter((r) => r.length);
+
+  const tap = (c: CardId) => {
+    if (blocked[c]) setExplain(blocked[c]);
+    else if (onToggle) onToggle(c);
+    else onPlay?.(c);
+  };
+
+  return (
+    <div
+      ref={ref}
+      class={`hand${interactive ? ' hand--active' : ''}`}
+      style={{ '--card-w-hand': `${cardW}px`, '--hand-row-overlap': `${Math.round(cardW * CARD_RATIO * 0.42)}px` }}
+    >
+      {rowList.map((row, r) => (
+        <div class="hand__row" key={r}>
+          {row.map((c, i) => {
+            const mid = (row.length - 1) / 2;
+            const tilt = rows === 1 ? (i - mid) * Math.min(1.2, 14 / row.length) : 0;
+            const lift = rows === 1 ? Math.abs(i - mid) ** 2 * Math.min(0.9, 10 / row.length ** 1.5) : 0;
+            return (
+              <div
+                key={c}
+                class={`hand__slot${marked?.has(c) ? ' hand__slot--marked' : ''}`}
+                style={{ marginLeft: i === 0 ? 0 : `${step - cardW}px`, transform: `translateY(${lift}px) rotate(${tilt}deg)` }}
+              >
+                <CardView
+                  card={c}
+                  size="hand"
+                  showIndex={showIndex}
+                  dimmed={interactive && !!blocked[c]}
+                  selected={selected ? selected.has(c) : undefined}
+                  onTap={interactive ? () => tap(c) : undefined}
+                />
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      {explain && <RulePopover forbidden={explain} onOpenRule={onOpenRule} onClose={() => setExplain(null)} />}
+    </div>
+  );
+}

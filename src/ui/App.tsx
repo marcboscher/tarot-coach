@@ -1,3 +1,153 @@
+import { useState } from 'preact/hooks';
+import { isDealOver } from '../app/controller';
+import { type Settings as SettingsData, loadSettings, saveSettings } from '../app/settings';
+import { contractLabel } from '../engine/scoring';
+import type { RuleId } from '../rules/rulebook';
+import { About } from './About';
+import { DealSummary } from './DealSummary';
+import { Modal } from './Modal';
+import { Rulebook } from './Rulebook';
+import { ScoreSheet } from './ScoreSheet';
+import { Settings } from './Settings';
+import { Table } from './Table';
+import { SEAT_NAMES, signed } from './format';
+import { REDEAL_TEXT, useMatch } from './useMatch';
+
+type Overlay = 'settings' | 'about' | 'scores' | 'confirm-new' | null;
+
 export function App() {
-  return <h1>Tarot</h1>;
+  const [settings, setSettings] = useState<SettingsData>(loadSettings);
+  const [rules, setRules] = useState<{ focus: RuleId | null } | null>(null);
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [menu, setMenu] = useState(false);
+
+  const game = useMatch(settings.aiSpeedMs, rules !== null || overlay !== null || menu);
+  const { match, hold } = game;
+  const s = match.current;
+
+  const openRule = (focus: RuleId | null) => setRules({ focus });
+  const changeSettings = (next: SettingsData) => {
+    setSettings(next);
+    saveSettings(next);
+  };
+  const fromMenu = (f: () => void) => () => {
+    setMenu(false);
+    f();
+  };
+
+  const over = isDealOver(match);
+  const banner = over === 'redeal' && s.redealReason ? REDEAL_TEXT[s.redealReason] : null;
+  const showSummary = over === 'done' && !hold;
+
+  return (
+    <div class="app">
+      <header class="topbar">
+        <div class="topbar__brand">Tarot Coach</div>
+        <div class="topbar__info">
+          <span>Donne {match.deals.length + 1}</span>
+          {s.contract && s.taker !== null && (
+            <span class="topbar__contract">
+              {contractLabel(s.contract)} · {SEAT_NAMES[s.taker]}
+            </span>
+          )}
+        </div>
+        <nav class="topbar__actions">
+          <button type="button" class="btn btn--bar" onClick={() => setOverlay('scores')} aria-label="Feuille de score">
+            Score <strong>{signed(match.totals[0])}</strong>
+          </button>
+          <button type="button" class="btn btn--bar" onClick={() => openRule(null)}>
+            Règles
+          </button>
+          <button type="button" class="btn btn--bar" disabled title="Bientôt disponible">
+            Conseil
+          </button>
+          <div class="menu">
+            <button type="button" class="btn btn--bar" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              Menu
+            </button>
+            {menu && (
+              <>
+                <div class="menu__backdrop" onClick={() => setMenu(false)} />
+                <div class="menu__list" role="menu">
+                  <button type="button" role="menuitem" disabled={!game.canUndo} onClick={fromMenu(game.undo)}>
+                    Annuler mon dernier coup
+                  </button>
+                  <button type="button" role="menuitem" onClick={fromMenu(() => setOverlay('scores'))}>
+                    Feuille de score
+                  </button>
+                  <button type="button" role="menuitem" onClick={fromMenu(() => setOverlay('settings'))}>
+                    Paramètres
+                  </button>
+                  <button type="button" role="menuitem" onClick={fromMenu(() => setOverlay('confirm-new'))}>
+                    Nouvelle partie
+                  </button>
+                  <button type="button" role="menuitem" onClick={fromMenu(() => setOverlay('about'))}>
+                    À propos
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </nav>
+      </header>
+
+      <main class="room">
+        <Table
+          match={match}
+          hold={hold}
+          banner={banner}
+          showIndex={settings.showIndex}
+          onAct={game.act}
+          onOpenRule={openRule}
+          onCollect={game.collectTrick}
+          onBannerTap={game.skipRedeal}
+        />
+      </main>
+
+      {game.error && (
+        <div class="toast" role="alert" onClick={game.dismissError}>
+          {game.error}
+        </div>
+      )}
+
+      {showSummary && (
+        <DealSummary
+          state={s}
+          onNext={game.nextDeal}
+          onScoreSheet={() => setOverlay('scores')}
+          onOpenRule={openRule}
+          showIndex={settings.showIndex}
+        />
+      )}
+      {overlay === 'scores' && <ScoreSheet match={match} onClose={() => setOverlay(null)} />}
+      {overlay === 'settings' && <Settings settings={settings} onChange={changeSettings} onClose={() => setOverlay(null)} />}
+      {overlay === 'about' && <About onClose={() => setOverlay(null)} />}
+      {overlay === 'confirm-new' && (
+        <Modal
+          title="Nouvelle partie"
+          onClose={() => setOverlay(null)}
+          actions={
+            <>
+              <button type="button" class="btn" onClick={() => setOverlay(null)}>
+                Continuer la partie
+              </button>
+              <button
+                type="button"
+                class="btn btn--primary"
+                onClick={() => {
+                  setOverlay(null);
+                  game.newGame();
+                }}
+              >
+                Nouvelle partie
+              </button>
+            </>
+          }
+        >
+          <p>La partie en cours et ses scores seront abandonnés.</p>
+        </Modal>
+      )}
+      {rules && <Rulebook focus={rules.focus} onClose={() => setRules(null)} />}
+    </div>
+  );
 }

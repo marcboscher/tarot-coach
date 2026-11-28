@@ -1,4 +1,9 @@
+import '@fontsource/cormorant-garamond/latin-500.css';
+import '@fontsource/cormorant-garamond/latin-600.css';
+import '@fontsource/cormorant-garamond/latin-700.css';
+import '@fontsource/cormorant-garamond/latin-500-italic.css';
 import './ui/theme.css';
+import './ui/table.css';
 import { render } from 'preact';
 import { App } from './ui/App';
 
