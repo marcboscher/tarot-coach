@@ -103,8 +103,10 @@ describe('decide: bidding', () => {
 
 describe('decide: écart, chelem, poignée', () => {
   it('écart follows suggestEcart', () => {
-    const s = playUntil(5, 3, (st) => st.phase === 'ecart');
-    if (s.phase !== 'ecart') return;
+    let seed = 1;
+    let s = playUntil(seed, 3, (st) => st.phase === 'ecart');
+    while (s.phase !== 'ecart') s = playUntil(++seed, 3, (st) => st.phase === 'ecart');
+    expect(s.phase).toBe('ecart');
     const info = infoSet(s, s.turn);
     const d = decide(info, {});
     expect(d.action).toEqual({ type: 'ecart', seat: s.turn, cards: suggestEcart(info.hand, info.contract as 'garde').cards });
@@ -130,6 +132,24 @@ describe('decide: écart, chelem, poignée', () => {
     expect(d.action.type === 'poignee' && d.action.cards).toHaveLength(10);
     const after = decide({ ...info, poigneePending: false }, {});
     expect(after.action.type).toBe('play');
+  });
+});
+
+describe('decide: poignée decline in a real deal', () => {
+  it('after declining, the next decision is a play that apply accepts', () => {
+    let s: GameState | null = null;
+    for (let seed = 1; seed < 500 && !s; seed++) {
+      const st = playUntil(seed, seed % 4, (x) => legalActions(x).some((a) => a.type === 'poignee'));
+      if (st.phase === 'play') s = st;
+    }
+    expect(s).not.toBeNull();
+    const seat = s!.turn;
+    expect(infoSet(s!, seat).poigneePending).toBe(true);
+    const declined = apply(s!, { type: 'poignee', seat, cards: null });
+    expect(infoSet(declined, seat).poigneePending).toBe(false);
+    const d = decide(infoSet(declined, seat), {});
+    expect(d.action.type).toBe('play');
+    expect(() => apply(declined, d.action)).not.toThrow();
   });
 });
 

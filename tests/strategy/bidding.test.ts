@@ -25,8 +25,10 @@ function info(hand: CardId[], earlier: Bid[] = []): InfoSet {
   };
 }
 
-// 52 points: Prise recommended, Garde only borderline. 21 + Excuse, 6 trumps, Rois ♠ ♥, Dame ♠, 5 Piques.
-const PRISE = ['T21', 'T15', 'T12', 'T09', 'T05', 'T02', 'EX', 'S14', 'S13', 'S10', 'S06', 'S04', 'H14', 'H03', 'D02', 'D05', 'C03', 'C07'];
+// 52 points, close to Garde: 21 + Excuse, 6 trumps, Rois ♠ ♥, Dame ♠, 5 Piques.
+const NEAR_GARDE = ['T21', 'T15', 'T12', 'T09', 'T05', 'T02', 'EX', 'S14', 'S13', 'S10', 'S06', 'S04', 'H14', 'H03', 'D02', 'D05', 'C03', 'C07'];
+// 44 points: a plain Prise. Same shape without the Dame ♠ and with a Cavalier ♥ instead of the Roi.
+const PRISE = ['T21', 'T15', 'T12', 'T09', 'T05', 'T02', 'EX', 'S14', 'S03', 'S10', 'S06', 'S04', 'H12', 'H03', 'D02', 'D05', 'C03', 'C07'];
 // Petit 4th: Garde-level count but the Petit is a liability.
 const PETIT4 = ['T21', 'T20', 'T01', 'T04', 'EX', 'S14', 'S13', 'S12', 'S11', 'S10', 'S09', 'H14', 'H13', 'D14', 'D13', 'C14', 'C02', 'C03'];
 
@@ -80,11 +82,33 @@ describe('bidAdvice', () => {
 
   it('recommends Prise on a Prise-level hand, with BID-02 only as a disputed note', () => {
     const a = bidAdvice(info(PRISE));
-    expect(handPoints(PRISE).total).toBe(52);
+    expect(handPoints(PRISE).total).toBe(44);
     expect(a.recommended).toBe('prise');
-    expect(row(a, 'garde').verdict).toBe('limite');
+    expect(row(a, 'garde').verdict).toBe('déconseillé');
     const bid02 = row(a, 'prise').reasons.find((r) => r.id === 'BID-02');
     expect(bid02?.confidence).toBe('disputed');
+  });
+
+  it('a hand close to Garde strength bids Garde (BID-02, disputed point adjustment)', () => {
+    const a = bidAdvice(info(NEAR_GARDE));
+    expect(handPoints(NEAR_GARDE).total).toBe(52);
+    const g = row(a, 'garde');
+    const bid02 = g.reasons.find((r) => r.id === 'BID-02');
+    expect(bid02?.confidence).toBe('disputed');
+    expect(bid02!.weight).toBeGreaterThan(0);
+    expect(g.adjusted).toBeGreaterThanOrEqual(g.threshold);
+    expect(a.recommended).toBe('garde');
+  });
+
+  it('soft heuristics are point adjustments and do not compound into verdict steps', () => {
+    // Few controls and no long suit: BID-07 and BID-04 lower the count, never the verdict by steps.
+    const hand = ['T21', 'T18', 'T14', 'T11', 'T09', 'T06', 'T03', 'EX', 'S13', 'S07', 'S05', 'H12', 'H06', 'H04', 'D11', 'D08', 'D05', 'C09'];
+    const p = row(bidAdvice(info(hand)), 'prise');
+    const soft = p.reasons.filter((r) => r.id === 'BID-07' || r.id === 'BID-04');
+    expect(soft.length).toBe(2);
+    expect(p.adjusted).toBe(p.score + soft.reduce((n, r) => n + r.weight, 0));
+    for (const r of soft) expect(r.text).toMatch(/points\)\.$/);
+    expect(p.verdict).toBe(p.adjusted >= 44 ? 'recommandé' : p.adjusted >= 36 ? 'limite' : 'déconseillé');
   });
 
   it('downgrades a Petit 4th (BID-05) with a sourced reason', () => {
@@ -106,11 +130,13 @@ describe('bidAdvice', () => {
   });
 
   it('never recommends a borderline Garde Sans (BID-13): picks the Garde', () => {
-    // 67 points, 72 with shape: Garde clear, Sans borderline.
-    const hand = ['T21', 'T20', 'T19', 'T18', 'T17', 'T10', 'T07', 'EX', 'H14', 'H13', 'H10', 'H09', 'H08', 'S14', 'S02', 'D02', 'D03', 'C02'];
+    // 62 points, 67 with shape, 72 after adjustments (chien reserve BID-09): Garde clear, Sans borderline.
+    const hand = ['T21', 'T20', 'T19', 'T18', 'T17', 'T10', 'T07', 'EX', 'H13', 'H12', 'H10', 'H09', 'H08', 'S14', 'S02', 'D02', 'D03', 'C02'];
     const a = bidAdvice(info(hand));
     const sans = row(a, 'garde_sans');
-    expect(sans.score).toBe(72);
+    expect(sans.score).toBe(67);
+    expect(sans.adjusted).toBe(72);
+    expect(sans.reasons.find((x) => x.id === 'BID-09')!.weight).toBeGreaterThan(0);
     expect(sans.reasons.some((x) => x.id === 'BID-13')).toBe(true);
     expect(sans.verdict).toBe('déconseillé');
     expect(a.recommended).toBe('garde');
@@ -121,8 +147,8 @@ describe('bidAdvice', () => {
     const after = bidAdvice(info(STRONG, ['prise']));
     const r = row(after, 'garde_contre').reasons.find((x) => x.id === 'BID-16');
     expect(r?.confidence).toBe('own');
-    expect(row(alone, 'garde').verdict).toBe('recommandé');
-    expect(row(after, 'garde').verdict).toBe('limite');
+    expect(r!.weight).toBeLessThan(0);
+    expect(row(after, 'garde').adjusted).toBe(row(alone, 'garde').adjusted + r!.weight);
   });
 
   it('a strong hand still overcalls an earlier bid (BID-13 only on a borderline count)', () => {
@@ -140,10 +166,10 @@ describe('bidAdvice', () => {
   });
 
   it('never recommends a bid below its threshold', () => {
-    for (const h of [STRONG, WEAK, PRISE, PETIT4]) {
+    for (const h of [STRONG, WEAK, PRISE, NEAR_GARDE, PETIT4]) {
       const a = bidAdvice(info(h));
       const r = a.options.find((o) => o.bid === a.recommended)!;
-      if (a.recommended !== 'passe') expect(r.score).toBeGreaterThanOrEqual(r.threshold);
+      if (a.recommended !== 'passe') expect(r.adjusted).toBeGreaterThanOrEqual(r.threshold);
     }
   });
 

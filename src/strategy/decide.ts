@@ -35,6 +35,7 @@ const VERDICT_RANK: Record<Verdict, number> = { recommandé: 3, limite: 2, déco
 /**
  * The single decision entry point for computer players and the coach: bid, écart, chelem,
  * poignée or card, read from the InfoSet only.
+ * Call it only for the pending actor (`pendingActor(state)`): the InfoSet does not say whose turn it is.
  */
 export function decide(info: InfoSet, opts: DecideOpts = {}): Decision {
   const { ranked, candidates = ranked } = rankOptions(info);
@@ -90,7 +91,8 @@ function poigneeOptions(info: InfoSet): RankedAction[] {
   const seat = info.seat;
   const advice = poigneeAdvice(info);
   const decline: Action = { type: 'poignee', seat, cards: null };
-  if (advice.declare && advice.cards) {
+  if (advice.declare) {
+    if (!advice.cards) throw new Error('decide: poignée conseillée sans cartes');
     return [
       { action: { type: 'poignee', seat, cards: advice.cards }, score: 1, reasons: advice.reasons },
       { action: decline, score: 0, reasons: [] },
