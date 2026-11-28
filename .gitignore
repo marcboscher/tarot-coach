@@ -1,0 +1,6 @@
+.superpowers/
+node_modules/
+dist/
+art-src/
+art-fetch.log
+.DS_Store
