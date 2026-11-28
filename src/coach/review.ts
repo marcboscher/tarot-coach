@@ -1,6 +1,7 @@
 import type { DecisionRecord, Match } from '../app/match';
-import { isKing, isTrump, points } from '../engine/cards';
+import { isKing, isTrump, points, suitOf } from '../engine/cards';
 import type { Action, GameState, Phase } from '../engine/game';
+import { ledSuit } from '../engine/legality';
 import { contractLabel } from '../engine/scoring';
 import { capitalize, cardList, withArticle } from '../strategy/fr';
 import type { Reason } from '../strategy/types';
@@ -48,9 +49,18 @@ export function sameAction(a: Action, b: Action): boolean {
   }
 }
 
-/** The human's action differs from the advice by more than 10% of the best score (no scores: differs at all). */
+/** An écart differing from the advice by a single card is a trivial difference, not reviewed. */
+const ECART_MIN_DIFF = 2;
+
+/**
+ * The human's action differs from the advice by more than 10% of the best score (no scores: differs at all).
+ * Écarts count only when at least ECART_MIN_DIFF cards differ.
+ */
 export function deviates(d: DecisionRecord): boolean {
   if (sameAction(d.humanAction, d.coachAction)) return false;
+  const h = d.humanAction;
+  const c = d.coachAction;
+  if (h.type === 'ecart' && c.type === 'ecart' && h.cards.filter((x) => !c.cards.includes(x)).length < ECART_MIN_DIFF) return false;
   if (d.coachScore === undefined || d.humanScore === undefined) return true;
   return d.coachScore - d.humanScore > GAP_SHARE * Math.max(1, Math.abs(d.coachScore));
 }
@@ -97,9 +107,11 @@ function costOf(s: GameState, a: Action, trickNo: number): string | undefined {
   const humanIsTaker = s.taker === 0;
   const winnerIsTaker = t.winner === s.taker;
   if (winnerIsTaker === humanIsTaker) return undefined;
-  const by = winnerIsTaker ? (t.winner === 0 ? 'vous' : 'le preneur') : 'la défense';
+  const by = winnerIsTaker ? 'le preneur' : 'la défense';
   const winning = t.cards.find((p) => p.seat === t.winner)!.card;
-  const verb = isKing(a.card) && isTrump(winning) ? 'coupé' : 'pris';
+  // "Coupé" only when the King's suit was led and a trump won; a King discarded on another lead is "pris".
+  const trumped = isKing(a.card) && ledSuit(t.cards) === suitOf(a.card) && isTrump(winning);
+  const verb = trumped ? 'coupé' : 'pris';
   return `${capitalize(withArticle(a.card))} ${verb} par ${by} au pli ${trickNo}`;
 }
 

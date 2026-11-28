@@ -3,7 +3,7 @@ import { isDealOver, isHumanTurn } from '../app/controller';
 import { type Settings as SettingsData, loadSettings, saveSettings } from '../app/settings';
 import { type Advice, advise, explainMove, handPlan } from '../coach/coach';
 import { tracking } from '../coach/advise';
-import { reportText } from '../coach/report';
+import { type ReportAt, reportText } from '../coach/report';
 import { deviates, reviewDeal } from '../coach/review';
 import { withArticle } from '../strategy/fr';
 import type { CardId } from '../engine/cards';
@@ -52,6 +52,7 @@ export function App() {
   // A new deal: the plan opens by itself in 'auto' coaching, else it waits behind its chip.
   useEffect(() => {
     setPlanOpen(settings.coachLevel === 'auto' && s.phase === 'bidding');
+    setFlag(null); // a flag belongs to the deal it was raised in
   }, [dealKey]);
 
   // A new human card against the coach (beyond the review threshold): a short, non-blocking toast.
@@ -62,7 +63,11 @@ export function App() {
     const last = match.decisions[match.decisions.length - 1];
     const before = match.snapshots[match.snapshots.length - 1];
     if (!grew || !settings.liveFlags || !last || !before || last.humanAction.type !== 'play' || last.coachAction.type !== 'play' || !deviates(last)) return;
-    setFlag({ state: before, advice: { recommended: last.coachAction, why: last.coachReasons, tracking: tracking(infoSet(before, 0)) } });
+    setFlag({
+      state: before,
+      advice: { recommended: last.coachAction, why: last.coachReasons, tracking: tracking(infoSet(before, 0)) },
+      at: { dealIndex: last.dealIndex, redeals: match.redeals },
+    });
   }, [match.decisions.length]);
   useEffect(() => {
     if (!flag) return;
@@ -209,7 +214,7 @@ export function App() {
           showIndex={settings.showIndex}
           onClose={() => setFlagged(null)}
           onOpenRule={openRule}
-          report={reportText(match, flagged.state, flagged.advice)}
+          report={reportText(match, flagged.state, flagged.advice, flagged.at)}
         />
       )}
       {explained && <ExplainPopover explanation={explained} onOpenRule={openRule} onClose={() => setExplain(null)} />}
@@ -250,7 +255,7 @@ export function App() {
 /** How long the live flag stays on screen. */
 const FLAG_MS = 6000;
 
-type RecordedAdvice = { state: GameState; advice: Advice };
+type RecordedAdvice = { state: GameState; advice: Advice; at: ReportAt };
 
 const DECISION_PHASES = new Set<GameState['phase']>(['bidding', 'ecart', 'announce', 'play']);
 

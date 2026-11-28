@@ -3,7 +3,8 @@ import { humanAct, isHumanTurn, nextDeal, stepComputer } from '../../src/app/con
 import { type DecisionRecord, type Match, newMatch } from '../../src/app/match';
 import { APP_VERSION, reportText } from '../../src/coach/report';
 import { NO_DEVIATION, deviates, reviewDeal, reviewLine, sameAction } from '../../src/coach/review';
-import { isKing, isTrump, points } from '../../src/engine/cards';
+import { isKing, isTrump, points, suitOf } from '../../src/engine/cards';
+import { ledSuit } from '../../src/engine/legality';
 import { type Action, poigneePending } from '../../src/engine/game';
 import { infoSet } from '../../src/knowledge/infoset';
 import { decide } from '../../src/strategy/decide';
@@ -75,6 +76,14 @@ describe('deviates', () => {
     expect(deviates(record(m, { coachScore: 10, humanScore: 9.5 }))).toBe(false);
     expect(deviates(record(m, { coachScore: 10, humanScore: 8.5 }))).toBe(true);
   });
+  it('an écart one card away from the advice is trivial; two cards away is reviewed', () => {
+    const advice: Action = { type: 'ecart', seat: 0, cards: ['S01', 'S02', 'S03', 'H01', 'H02', 'H03'] };
+    const one: Action = { type: 'ecart', seat: 0, cards: ['S01', 'S02', 'S03', 'H01', 'H02', 'D04'] };
+    const two: Action = { type: 'ecart', seat: 0, cards: ['S01', 'S02', 'S03', 'H01', 'C05', 'D04'] };
+    expect(deviates(record(m, { phase: 'ecart', humanAction: one, coachAction: advice }))).toBe(false);
+    expect(deviates(record(m, { phase: 'ecart', humanAction: two, coachAction: advice }))).toBe(true);
+  });
+
   it('without scores (older saves, écart), differs when the actions differ', () => {
     expect(deviates(record(m, {}))).toBe(true);
     expect(deviates(record(m, { humanAction: play('S02') }))).toBe(false);
@@ -107,7 +116,10 @@ describe('reviewDeal', () => {
       expect(r.items[0].advised).toEqual(rec.coachAction);
       expect(r.items[0].played).toEqual(rec.humanAction);
       expect(r.items[0].phase).toBe('play');
-      expect(r.items[0].trickNo).toBeGreaterThanOrEqual(1);
+      const card = (rec.humanAction as Extract<Action, { type: 'play' }>).card;
+      const where = m.current.tricks.findIndex((t) => t.cards.some((p) => p.seat === 0 && p.card === card));
+      expect(where).toBeGreaterThanOrEqual(0);
+      expect(r.items[0].trickNo).toBe(where + 1); // 1-based: the trick where that card was played
       expect(r.items[0].why).toEqual(rec.coachReasons.slice(0, 2));
       expect(r.summary).not.toBe(NO_DEVIATION);
       return;
@@ -141,11 +153,36 @@ describe('reviewDeal', () => {
       const byTaker = s.tricks[t].winner === s.taker;
       expect(r.items[0].cost).toMatch(new RegExp(`au pli ${t + 1}$`));
       expect(r.items[0].cost).toMatch(byTaker ? /le preneur/ : /la défense/);
-      if (isKing(card) && isTrump(s.tricks[t].cards.find((p) => p.seat === s.tricks[t].winner)!.card)) expect(r.items[0].cost).toMatch(/coupé/);
+      const trumped = isKing(card) && ledSuit(s.tricks[t].cards) === suitOf(card) && isTrump(s.tricks[t].cards.find((p) => p.seat === s.tricks[t].winner)!.card);
+      expect(r.items[0].cost).toMatch(trumped ? /coupé/ : /pris/);
       expect(r.items[1].cost).toBeUndefined();
       return;
     }
     throw new Error('no lost card found');
+  });
+});
+
+describe('cost wording', () => {
+  /** The finished deal of `base` with its first trick replaced (taker = the trick's winner, a computer seat). */
+  function withTrick(base: Match, cards: { seat: number; card: string }[], winner: number): Match {
+    const s = base.current;
+    const tricks = [{ leader: cards[0].seat, cards, winner }, ...s.tricks.slice(1)];
+    return { ...base, current: { ...s, taker: winner, tricks } };
+  }
+  const base = playOut(newMatch(77, 3));
+  const costFor = (m: Match) =>
+    reviewDeal({ ...m, decisions: [record(m, { humanAction: play('H14'), coachAction: play('H01'), trickNo: 1 })] }, m.deals.length).items[0].cost;
+
+  it('"coupé" when the King\'s suit was led and a trump won (an Excuse lead counts the next card)', () => {
+    expect(costFor(withTrick(base, [{ seat: 1, card: 'H05' }, { seat: 2, card: 'H07' }, { seat: 3, card: 'T04' }, { seat: 0, card: 'H14' }], 3))).toBe(
+      'Le Roi de Cœur coupé par le preneur au pli 1',
+    );
+    expect(costFor(withTrick(base, [{ seat: 1, card: 'EX' }, { seat: 2, card: 'H05' }, { seat: 3, card: 'T04' }, { seat: 0, card: 'H14' }], 3))).toMatch(/coupé/);
+  });
+
+  it('a King discarded on a trump lead is "pris", not "coupé"', () => {
+    const m = withTrick(base, [{ seat: 1, card: 'T04' }, { seat: 2, card: 'C12' }, { seat: 3, card: 'H07' }, { seat: 0, card: 'H14' }], 1);
+    expect(costFor(m)).toBe('Le Roi de Cœur pris par le preneur au pli 1');
   });
 });
 
@@ -164,6 +201,9 @@ describe('reportText', () => {
     expect(text).toContain(`Version : ${APP_VERSION}`);
     expect(text).toContain(`Donne : ${m.deals.length + 1}`);
     expect(text).toContain(`Conseil : ${d.action.card}`);
+    expect(text).toContain('Phase : jeu de la carte');
+    expect(text).not.toMatch(/:(passe|garde|prise)\b/); // bids in French labels
+    expect(reportText(m, m.current, advice, { dealIndex: 4, redeals: 1 })).toContain(`Donne : 5 (graine ${m.current.seed}, redonnes 1)`);
     expect(text).toContain(m.current.hands[0].join(' '));
     for (const r of d.summary) expect(text).toContain(r.id);
   });
