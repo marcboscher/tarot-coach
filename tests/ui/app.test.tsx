@@ -22,6 +22,8 @@ let log: string[] = [];
 
 /** One human move through the UI, if one is expected (bids Garde when it may). Returns true when it acted. */
 function humanMove(): boolean {
+  const cont = button('Continuer');
+  if (cont) return log.push('collect'), fireEvent.click(cont), true;
   const pass = button('Passe');
   if (pass && !pass.disabled) {
     const garde = button('Garde (×2)');
@@ -58,6 +60,7 @@ describe('App', () => {
       if (!humanMove()) await act(() => void vi.advanceTimersByTime(1000));
     }
     expect(button('Donne suivante')).toBeTruthy();
+    expect(log.filter((x) => x === 'collect')).toHaveLength(18); // every trick waited for the player
     const done = load()!.current;
     expect(done.phase).toBe('done');
     expect(done.taker).toBe(0);
@@ -241,5 +244,40 @@ describe('App save failure', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('a completed trick stays until the player collects it (button or Space), then "Dernier pli" shows it', async () => {
+    save(newMatch(12345, 3));
+    render(<App />);
+    // Play until the first trick is complete and held on the table.
+    for (let i = 0; i < 200 && !button('Continuer'); i++) {
+      if (!humanMove()) await act(() => void vi.advanceTimersByTime(1000));
+      if (load()!.current.tricks.some((t) => t.winner !== null)) break;
+    }
+    // Some seat may still need to act before the hold shows: let the computers finish the trick.
+    for (let i = 0; i < 10 && !button('Continuer'); i++) await act(() => void vi.advanceTimersByTime(1000));
+    expect(button('Continuer')).toBeTruthy();
+    const before = load()!.current.tricks.length;
+    await act(() => void vi.advanceTimersByTime(60_000)); // nothing moves on by itself
+    expect(button('Continuer')).toBeTruthy();
+    expect(load()!.current.tricks.length).toBe(before);
+    await act(() => void fireEvent.keyDown(window, { key: ' ' }));
+    await act(() => void vi.advanceTimersByTime(400));
+    expect(button('Continuer')).toBeNull();
+
+    fireEvent.click(button('Dernier pli')!);
+    const dialog = screen.getByRole('dialog', { name: 'Dernier pli' });
+    expect(dialog.textContent).toMatch(/Pli 1 : remporté par/);
+    expect(dialog.querySelectorAll('.lasttrick__item')).toHaveLength(4);
+  });
+
+  it('"Conseil" sits next to the hand and is enabled only on the player\'s decisions', async () => {
+    save(newMatch(12345, 3)); // you speak first
+    render(<App />);
+    const conseil = button('Conseil')!;
+    expect(conseil.closest('.bottom-bar')).toBeTruthy();
+    expect(conseil.disabled).toBe(false);
+    fireEvent.click(button('Passe')!);
+    expect(button('Conseil')!.disabled).toBe(true);
   });
 });

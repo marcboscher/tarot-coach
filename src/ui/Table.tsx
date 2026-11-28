@@ -38,6 +38,82 @@ export interface TableProps {
   advised?: ReadonlySet<CardId>;
   /** Tap on a card a computer seat played in the trick shown. */
   onExplain?: (trickIndex: number, seat: number) => void;
+  /** "Conseil" next to the hand: enabled only when it is the human's decision. */
+  canAdvise?: boolean;
+  onAdvise?: () => void;
+  /** "Dernier pli": opens the last completed trick. */
+  onLastTrick?: () => void;
+}
+
+/** Index of the last completed trick of the deal, or -1. */
+export function lastTrickIndex(s: GameState): number {
+  for (let i = s.tricks.length - 1; i >= 0; i--) if (s.tricks[i].winner !== null) return i;
+  return -1;
+}
+
+/** The last completed trick, card by card in play order, with who played each card and who won. */
+export function LastTrickPopover({
+  s,
+  showIndex,
+  onExplain,
+  onClose,
+}: {
+  s: GameState;
+  showIndex: ShowIndex;
+  onExplain: (trickIndex: number, seat: number) => void;
+  onClose: () => void;
+}) {
+  const ref = useDialog<HTMLDivElement>(onClose);
+  const index = lastTrickIndex(s);
+  const trick = index >= 0 ? s.tricks[index] : null;
+  return (
+    <div class="popover-backdrop" onClick={onClose}>
+      <div ref={ref} tabIndex={-1} class="popover popover--cards" role="dialog" aria-modal="true" aria-label="Dernier pli" onClick={(e) => e.stopPropagation()}>
+        {trick ? (
+          <>
+            <p class="popover__msg">
+              Pli {index + 1} : {trick.winner === 0 ? 'remporté par vous' : `remporté par ${SEAT_NAMES[trick.winner!]}`}
+            </p>
+            <div class="popover__cards lasttrick">
+              {trick.cards.map((p) => {
+                const label = (
+                  <span class={`lasttrick__who${p.seat === trick.winner ? ' lasttrick__who--winner' : ''}`}>
+                    {p.seat === 0 ? 'Vous' : SEAT_NAMES[p.seat]}
+                    {p.seat === trick.winner ? ' ♛' : ''}
+                  </span>
+                );
+                return p.seat === 0 ? (
+                  <div key={p.card} class="lasttrick__item">
+                    <CardView card={p.card} size="small" showIndex={showIndex} />
+                    {label}
+                  </div>
+                ) : (
+                  <button
+                    key={p.card}
+                    type="button"
+                    class="lasttrick__item lasttrick__item--tap"
+                    aria-label={`Pourquoi ${SEAT_NAMES[p.seat]} a joué cette carte ?`}
+                    onClick={() => onExplain(index, p.seat)}
+                  >
+                    <CardView card={p.card} size="small" showIndex={showIndex} />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <p class="lasttrick__hint">Touchez une carte d'un adversaire pour savoir pourquoi elle a été jouée.</p>
+          </>
+        ) : (
+          <p class="popover__msg">Aucun pli terminé pour l'instant.</p>
+        )}
+        <div class="popover__actions">
+          <button type="button" class="btn btn--quiet" onClick={onClose}>
+            Fermer
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 const chienRevealed = (s: GameState) => s.phase === 'ecart' && (s.contract === 'prise' || s.contract === 'garde');
@@ -147,7 +223,8 @@ function Backs({ count, vertical }: { count: number; vertical?: boolean }) {
 }
 
 export function Table(props: TableProps) {
-  const { match, hold, banner, showIndex, bidGuide, onAct, onOpenRule, onCollect, onBannerTap, chienPending, onAckChien, advised, onExplain } = props;
+  const { match, hold, banner, showIndex, bidGuide, onAct, onOpenRule, onCollect, onBannerTap, chienPending, onAckChien, advised, onExplain, canAdvise, onAdvise, onLastTrick } =
+    props;
   const setShown = props.onShowCards;
   const s = match.current;
   const turn = pendingActor(s);
@@ -253,6 +330,11 @@ export function Table(props: TableProps) {
               onCardTap={trick && onExplain ? (seat) => onExplain(trickIndex, seat) : undefined}
             />
           )}
+          {hold && !hold.sweeping && !banner && (
+            <button type="button" class="btn btn--primary" onClick={onCollect} aria-keyshortcuts="Space Enter">
+              Continuer
+            </button>
+          )}
           {chienPending && !banner && (
             <button type="button" class="btn btn--primary" onClick={onAckChien}>
               Continuer
@@ -263,7 +345,19 @@ export function Table(props: TableProps) {
           </p>
         </div>
         <div class="seat seat--bottom">
-          <NamePlate s={s} seat={0} turn={turn} onShow={setShown} />
+          <div class="bottom-bar">
+            <NamePlate s={s} seat={0} turn={turn} onShow={setShown} />
+            {onAdvise && (
+              <button type="button" class="chip chip--coach" disabled={!canAdvise} onClick={onAdvise}>
+                Conseil
+              </button>
+            )}
+            {onLastTrick && lastTrickIndex(s) >= 0 && (s.phase === 'play' || s.phase === 'done') && (
+              <button type="button" class="chip" onClick={onLastTrick}>
+                Dernier pli
+              </button>
+            )}
+          </div>
           {bottom}
         </div>
       </div>

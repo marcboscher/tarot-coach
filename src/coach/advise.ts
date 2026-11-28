@@ -1,6 +1,7 @@
 import { type CardId, type Suit, SUIT_NAMES, SUIT_SYMBOL, isOudler, isTrump, points, rankOf, suitOf } from '../engine/cards';
 import type { Action } from '../engine/game';
 import { NEEDED } from '../engine/scoring';
+import { ledSuit } from '../engine/legality';
 import { LAST_TRICK } from '../engine/trick';
 import { type Inferences, chelemInProgress, infer } from '../knowledge/inference';
 import type { InfoSet } from '../knowledge/infoset';
@@ -25,7 +26,7 @@ export interface Advice {
 
 /** A card option whose score is within this many points of the best is worth mentioning. */
 const ALT_GAP = 15;
-const MAX_TRACKING = 5;
+const MAX_TRACKING = 6;
 const BIG_TRUMP = 18;
 
 export function advise(info: InfoSet): Advice {
@@ -89,6 +90,7 @@ export function tracking(info: InfoSet): string[] {
   const inf = infer(info);
   const chienUnseen = info.contract === 'garde_sans' || info.contract === 'garde_contre';
   const lines = [trumpLine(inf, chienUnseen), kingLine(inf, chienUnseen), oudlerLine(inf)];
+  if (info.phase === 'play') lines.push(suitsLine(info));
   const voids = voidLine(info, inf);
   if (voids) lines.push(voids);
   if (info.phase === 'play') lines.push(pointsLine(info, inf));
@@ -115,6 +117,26 @@ function kingLine(inf: Inferences, chienUnseen: boolean): string {
 function oudlerLine(inf: Inferences): string {
   const fallen = [...inf.played].filter(isOudler).map(oudlerName);
   return `Oudlers tombés : ${fallen.length > 0 ? frList(fallen) : 'aucun'}`;
+}
+
+/**
+ * Which suits have been led (and how many times) and which are still unopened, from the tricks on the table.
+ * "Couleurs ouvertes : ♠ Pique (2 fois), ♥ Cœur (1 fois) · pas encore ouvertes : ♦ Carreau, ♣ Trèfle · atout entamé 1 fois"
+ */
+function suitsLine(info: InfoSet): string {
+  const led: Record<Suit | 'T', number> = { S: 0, H: 0, D: 0, C: 0, T: 0 };
+  for (const t of info.tricks) {
+    const suit = ledSuit(t.cards);
+    if (suit) led[suit] += 1;
+  }
+  const order: Suit[] = ['S', 'H', 'D', 'C'];
+  const name = (x: Suit) => `${SUIT_SYMBOL[x]} ${SUIT_NAMES[x]}`;
+  const opened = order.filter((x) => led[x] > 0).map((x) => `${name(x)} (${led[x]} fois)`);
+  const closed = order.filter((x) => led[x] === 0).map(name);
+  const parts = [`Couleurs ouvertes : ${opened.length > 0 ? opened.join(', ') : 'aucune'}`];
+  if (closed.length > 0) parts.push(`pas encore ouvertes : ${closed.join(', ')}`);
+  if (led.T > 0) parts.push(`atout entamé ${led.T} fois`);
+  return parts.join(' · ');
 }
 
 function oudlerName(c: CardId): string {

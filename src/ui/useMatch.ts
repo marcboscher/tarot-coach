@@ -4,8 +4,6 @@ import { type Match, newMatch } from '../app/match';
 import { clear, load, save } from '../app/store';
 import { type Action, type GameState, IllegalAction } from '../engine/game';
 
-/** How long a completed trick stays on the table before it is collected (tap to collect sooner). */
-export const TRICK_HOLD_MS = 900;
 /** The collected trick slides to its winner (matches the `.trick` transition). */
 export const SWEEP_MS = 300;
 const REDEAL_BANNER_MS = 1800;
@@ -40,7 +38,7 @@ export const REDEAL_TEXT: Record<NonNullable<GameState['redealReason']>, string>
 
 /**
  * The match and its app loop: computer seats play at `speedMs`, each completed trick stays visible
- * for TRICK_HOLD_MS, cancelled deals are announced then redealt. Every change is saved.
+ * until the player collects it, cancelled deals are announced then redealt. Every change is saved.
  * `paused` (a screen or dialog covers the table) stops the computer seats and the timers.
  */
 export function useMatch(speedMs: number, paused = false) {
@@ -92,10 +90,11 @@ export function useMatch(speedMs: number, paused = false) {
     return () => clearTimeout(t);
   }, [error]);
 
-  // Completed trick: visible, then swept to the winner.
+  // Completed trick: stays on the table until the player collects it ("Continuer", a tap, Space or Enter),
+  // then slides to its winner.
   useEffect(() => {
-    if (!hold || paused) return;
-    const t = setTimeout(() => setHold(hold.sweeping ? null : { ...hold, sweeping: true }), hold.sweeping ? SWEEP_MS : TRICK_HOLD_MS);
+    if (!hold || !hold.sweeping || paused) return;
+    const t = setTimeout(() => setHold(null), SWEEP_MS);
     return () => clearTimeout(t);
   }, [hold, paused]);
 

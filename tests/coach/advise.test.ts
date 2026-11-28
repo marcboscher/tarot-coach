@@ -1,3 +1,4 @@
+import { ledSuit } from '../../src/engine/legality';
 import { describe, expect, it } from 'vitest';
 import { humanAct, isHumanTurn, nextDeal, stepComputer } from '../../src/app/controller';
 import { type Match, newMatch } from '../../src/app/match';
@@ -83,7 +84,7 @@ describe('advise', () => {
     expect(found).toBeGreaterThan(0);
   });
 
-  it('tracking: trumps outstanding equal infer().trumpsOut, kings, points; at most 5 lines', () => {
+  it('tracking: trumps outstanding equal infer().trumpsOut, kings, points; at most 6 lines', () => {
     const s = humanPlayState((st) => st.tricks.length >= 8);
     const info = infoSet(s, 0);
     const a = advise(info);
@@ -92,7 +93,7 @@ describe('advise', () => {
     expect(Number(/(\d+)/.exec(line!)![1])).toBe(infer(info).trumpsOut);
     expect(a.tracking.some((l) => l.startsWith('Rois tombés'))).toBe(true);
     expect(a.tracking.some((l) => /^Points dans les plis : preneur \d/.test(l))).toBe(true);
-    expect(a.tracking.length).toBeLessThanOrEqual(5);
+    expect(a.tracking.length).toBeLessThanOrEqual(6);
   });
 
   it('tracking names the known voids per seat', () => {
@@ -338,5 +339,20 @@ describe('explainMove: each whitelisted heuristic branch has its sentence', () =
     expect(fromHeuristic(r('GEN-05', 3), ctx, 'Nord', 'H13')).toBeNull();
     expect(fromHeuristic(r('DEF-55', -20), ctx, 'Nord', 'T01')).toBeNull();
     expect(fromHeuristic(r('MIS-10', 5), ctx, 'Nord', 'H13')).toBeNull();
+  });
+
+  it('tracking lists the suits already led (with counts) and those not yet opened', () => {
+    const s = humanPlayState((st) => st.tricks.filter((t) => t.winner !== null).length >= 3);
+    const info = infoSet(s, 0);
+    const line = advise(info).tracking.find((l) => l.startsWith('Couleurs ouvertes'));
+    expect(line).toBeDefined();
+    const led: Record<string, number> = {};
+    for (const t of info.tricks) {
+      const suit = ledSuit(t.cards);
+      if (suit && suit !== 'T') led[suit] = (led[suit] ?? 0) + 1;
+    }
+    const names: Record<string, string> = { S: 'Pique', H: 'Cœur', D: 'Carreau', C: 'Trèfle' };
+    for (const [suit, n] of Object.entries(led)) expect(line).toContain(`${names[suit]} (${n} fois)`);
+    for (const suit of ['S', 'H', 'D', 'C'].filter((x) => !led[x])) expect(line!.split('pas encore ouvertes')[1] ?? '').toContain(names[suit]);
   });
 });

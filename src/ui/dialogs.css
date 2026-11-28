@@ -385,3 +385,41 @@
   color: var(--ink-soft);
   font-size: 16px !important;
 }
+
+/* "Dernier pli": the four cards with who played them. */
+.lasttrick {
+  gap: 10px;
+  justify-content: center;
+}
+.lasttrick__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 44px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+.lasttrick__item--tap {
+  cursor: pointer;
+}
+.lasttrick__item--tap:hover,
+.lasttrick__item--tap:focus-visible {
+  background: rgba(199, 154, 69, 0.18);
+}
+.lasttrick__who {
+  font-size: 15px;
+}
+.lasttrick__who--winner {
+  font-weight: 700;
+}
+.lasttrick__hint {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-style: italic;
+  opacity: 0.8;
+}

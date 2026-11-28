@@ -18,7 +18,7 @@ import { Modal } from './Modal';
 import { Rulebook } from './Rulebook';
 import { ScoreSheet } from './ScoreSheet';
 import { Settings } from './Settings';
-import { CardsPopover, type ShownCards, Table } from './Table';
+import { CardsPopover, LastTrickPopover, type ShownCards, Table } from './Table';
 import { ExplainPopover } from './TrickArea';
 import { useDialog } from './useDialog';
 import { SEAT_NAMES, signed } from './format';
@@ -37,12 +37,13 @@ export function App() {
   const [advice, setAdvice] = useState<{ state: GameState; advice: Advice } | null>(null);
   const [adviceOpen, setAdviceOpen] = useState(false);
   const [explain, setExplain] = useState<{ trickIndex: number; seat: number } | null>(null);
+  const [lastOpen, setLastOpen] = useState(false);
   /** Live flag: the advice recorded for the human's last card when it went against the coach. */
   const [flag, setFlag] = useState<RecordedAdvice | null>(null);
   /** That recorded advice, opened from the toast ("Pourquoi ?"). */
   const [flagged, setFlagged] = useState<RecordedAdvice | null>(null);
 
-  const paused = rules !== null || overlay !== null || menu || shown !== null || planOpen || adviceOpen || flagged !== null || explain !== null;
+  const paused = rules !== null || overlay !== null || menu || shown !== null || planOpen || adviceOpen || flagged !== null || explain !== null || lastOpen;
   const game = useMatch(settings.aiSpeedMs, paused);
   const { match, hold } = game;
   const s = match.current;
@@ -85,6 +86,21 @@ export function App() {
     f();
   };
 
+  // Space or Enter collects the completed trick (when no dialog is open and focus isn't on another button).
+  const collecting = hold !== null && !hold.sweeping && !paused;
+  useEffect(() => {
+    if (!collecting) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      const t = e.target as HTMLElement | null;
+      if (t && t !== document.body && /^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(t.tagName)) return;
+      e.preventDefault();
+      game.collectTrick();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [collecting, game.collectTrick]);
+
   const over = isDealOver(match);
   const banner = over === 'redeal' && s.redealReason ? (game.redealStuck ? REDEAL_STUCK_TEXT : REDEAL_TEXT[s.redealReason]) : null;
   const showSummary = over === 'done' && !hold;
@@ -116,9 +132,6 @@ export function App() {
           </button>
           <button type="button" class="btn btn--bar" onClick={() => openRule(null)}>
             Règles
-          </button>
-          <button type="button" class="btn btn--bar" disabled={!canAdvise} onClick={openAdvice}>
-            Conseil
           </button>
           <div class="menu">
             <button type="button" class="btn btn--bar" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
@@ -161,6 +174,9 @@ export function App() {
           onShowCards={setShown}
           advised={advised}
           onExplain={(trickIndex, seat) => setExplain({ trickIndex, seat })}
+          canAdvise={canAdvise}
+          onAdvise={openAdvice}
+          onLastTrick={() => setLastOpen(true)}
         />
       </main>
 
@@ -220,6 +236,17 @@ export function App() {
           onClose={() => setFlagged(null)}
           onOpenRule={openRule}
           report={reportText(match, flagged.state, flagged.advice, flagged.at)}
+        />
+      )}
+      {lastOpen && (
+        <LastTrickPopover
+          s={s}
+          showIndex={settings.showIndex}
+          onExplain={(trickIndex, seat) => {
+            setLastOpen(false);
+            setExplain({ trickIndex, seat });
+          }}
+          onClose={() => setLastOpen(false)}
         />
       )}
       {explained && <ExplainPopover explanation={explained} onOpenRule={openRule} onClose={() => setExplain(null)} />}
