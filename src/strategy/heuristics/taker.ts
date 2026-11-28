@@ -4,7 +4,7 @@ import { capitalize, cardList, frList, withArticle } from '../fr';
 import { GENERAL_HEURISTICS } from './general';
 import type { Heuristic, PlayCtx } from './index';
 import {
-  type OppTrumps, SUIT_NAMES, chelemInProgress, fmtPts, isMaster, longSuit, masterTrumps, myTrumps, oppTrumps,
+  type OppTrumps, SUIT_NAMES, chelemStillPossible, fmtPts, isMaster, longSuit, masterTrumps, myTrumps, oppTrumps,
   oppTrumpsText, opponents, plural, reason, seatLabel, sideLosers, sideSuits, trickPoints, uncontrolledSuits, winRisk, winsNow,
 } from './util';
 
@@ -244,7 +244,7 @@ const TKR_08: Heuristic = {
 const TKR_12: Heuristic = {
   id: 'TKR-12', role: 'taker', phase: 'follow', confidence: 'sourced',
   score(ctx, card) {
-    if (card !== 'EX' || chelemInProgress(ctx)) return null;
+    if (card !== 'EX' || chelemStillPossible(ctx)) return null;
     const others = ctx.legal.filter((c) => c !== 'EX');
     if (others.length === 0 || others.some((c) => winsNow(ctx, c))) return null;
     const cheapest = [...others].sort((a, b) => points(a) - points(b))[0];
@@ -263,7 +263,7 @@ const TKR_12: Heuristic = {
 const TKR_13: Heuristic = {
   id: 'TKR-13', role: 'taker', phase: 'endgame', confidence: 'sourced',
   score(ctx, card) {
-    if (card !== 'T01' || ctx.trickNo < ENDGAME_FROM || ctx.trickNo >= 18 || out(ctx) > 0 || chelemInProgress(ctx)) return null;
+    if (card !== 'T01' || ctx.trickNo < ENDGAME_FROM || ctx.trickNo >= 18 || out(ctx) > 0 || chelemStillPossible(ctx)) return null;
     return reason(this, `La défense n'a plus d'atout : le Petit ne peut plus être pris. Gardez-le pour le dernier pli (Petit au bout, ${petitAuBout(ctx)} points).`, -20);
   },
 };
@@ -306,7 +306,7 @@ const TKR_15: Heuristic = {
 const TKR_18: Heuristic = {
   id: 'TKR-18', role: 'taker', phase: 'endgame', confidence: 'sourced',
   score(ctx, card) {
-    if (!chelemInProgress(ctx) || !ctx.info.hand.includes('EX')) return null;
+    if (!chelemStillPossible(ctx) || !ctx.info.hand.includes('EX')) return null;
     if (card === 'EX' && ctx.trickNo < 18) {
       return reason(this, "Chelem en cours : gardez l'Excuse pour le dernier pli, elle le gagne.", -50);
     }
@@ -322,7 +322,7 @@ const MIS_06: Heuristic = {
   id: 'MIS-06', role: 'taker', phase: 'endgame', confidence: 'sourced',
   score(ctx, card) {
     if (card !== 'T01' || ctx.trickNo < ENDGAME_FROM || ctx.trickNo >= 18 || out(ctx) === 0) return null;
-    if (petitThreatened(ctx) || chelemInProgress(ctx) || !winsNow(ctx, card) || winRisk(ctx, card).kind !== 'sure') return null;
+    if (petitThreatened(ctx) || chelemStillPossible(ctx) || !winsNow(ctx, card) || winRisk(ctx, card).kind !== 'sure') return null;
     return reason(this, `${capitalize(oppTrumpsText(oppTrumps(ctx)))} : prenez ce pli avec le Petit maintenant. Le Petit au bout ne rapporte que ${petitAuBout(ctx)} points, et s'il est pris la défense gagne la prime et l'oudler.`, 25);
   },
 };

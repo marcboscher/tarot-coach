@@ -19,6 +19,12 @@ export function cardList(cards: readonly CardId[]): string {
   return frList(sortHand(cards).map(withArticle));
 }
 
+/** "du 3 de Pique", "de la Dame de Cœur", "de l'As de Trèfle". */
+export function deCard(c: CardId): string {
+  const w = withArticle(c);
+  return w.startsWith('le ') ? `du ${w.slice(3)}` : `de ${w}`;
+}
+
 export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

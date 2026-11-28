@@ -1,7 +1,7 @@
 import { type CardId, type Suit, isTrump, points, rankOf, suitOf } from '../../engine/cards';
 import { ledSuit } from '../../engine/legality';
 import { currentWinner } from '../../engine/trick';
-import { capitalize, cardList, withArticle } from '../fr';
+import { capitalize, cardList, deCard, withArticle } from '../fr';
 import { GENERAL_HEURISTICS } from './general';
 import type { Heuristic, PlayCtx } from './index';
 import {
@@ -111,12 +111,6 @@ function unopened(ctx: PlayCtx, s: Suit): boolean {
 
 function lowest(cards: CardId[]): CardId {
   return [...cards].sort((a, b) => rankOf(a) - rankOf(b))[0];
-}
-
-/** "du 3 de Pique", "de la Dame de Cœur", "de l'As de Trèfle". */
-function deCard(c: CardId): string {
-  const w = withArticle(c);
-  return w.startsWith('le ') ? `du ${w.slice(3)}` : `de ${w}`;
 }
 
 function sideCard(card: CardId): boolean {

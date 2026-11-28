@@ -1,10 +1,8 @@
-import { type CardId, type Suit, isTrump, rankOf, suitOf } from './cards';
+import { type CardId, type Suit, SUIT_NAMES, isTrump, rankOf, suitOf } from './cards';
 import type { RuleId } from '../rules/rulebook';
 
 export type Played = { seat: number; card: CardId };
 export type Forbidden = { rule: RuleId; message: string };
-
-const SUIT_NAMES: Record<Suit, string> = { S: 'Pique', H: 'Cœur', D: 'Carreau', C: 'Trèfle' };
 
 /** Suit of the first non-Excuse card of the trick; null if none yet. */
 export function ledSuit(trick: Played[]): Suit | 'T' | null {

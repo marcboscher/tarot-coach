@@ -1,10 +1,10 @@
-import { type CardId, type Suit, isTrump, rankOf, suitOf } from '../engine/cards';
+import { type CardId, type Suit, SUIT_NAMES, isTrump, rankOf, suitOf } from '../engine/cards';
 import { POIGNEE, type PoigneeSize, availablePoignees } from '../engine/poignee';
 import { type Contract, contractLabel } from '../engine/scoring';
 import type { InfoSet } from '../knowledge/infoset';
 import { bidAdvice } from './bidding';
 import { frList, withArticle } from './fr';
-import { SUITS, SUIT_NAMES } from './handEval';
+import { SUITS } from './handEval';
 import type { Reason } from './types';
 
 // Poignée (KB TKR-16, MIS-14) and chelem (TKR-17, TKR-18) advice, before the first card.

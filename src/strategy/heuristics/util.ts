@@ -1,8 +1,7 @@
-import { type CardId, type Suit, isTrump, points, rankOf, suitOf } from '../../engine/cards';
+import { type CardId, type Suit, SUIT_NAMES, isTrump, points, rankOf, suitOf } from '../../engine/cards';
 import { ledSuit } from '../../engine/legality';
 import { trickWinner } from '../../engine/trick';
 import { withArticle } from '../fr';
-import { SUIT_NAMES } from '../handEval';
 import type { Reason } from '../types';
 import type { Heuristic, PlayCtx } from './index';
 
@@ -158,10 +157,11 @@ export function plural(n: number, word: string): string {
 }
 
 /**
- * Taker's chelem in progress: announced, or (unannounced) the taker has won every completed trick from
- * trick 14 on — then the Excuse played to the last trick wins it (FFT, engine Task 9 ruling).
+ * Prospective: the taker's chelem is still on — announced, or (unannounced) the taker has won every completed
+ * trick from trick 14 on, so the Excuse played to the last trick would win it (FFT, engine Task 9 ruling).
+ * Not inference.ts's `chelemInProgress`, which judges a finished last trick retrospectively.
  */
-export function chelemInProgress(ctx: PlayCtx): boolean {
+export function chelemStillPossible(ctx: PlayCtx): boolean {
   if (ctx.info.chelemAnnounced) return true;
   const done = ctx.info.tricks.filter((t) => t.winner !== null);
   return ctx.trickNo >= 14 && done.every((t) => t.winner === ctx.info.taker);

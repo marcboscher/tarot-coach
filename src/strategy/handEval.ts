@@ -1,9 +1,8 @@
-import { type CardId, type Suit, cardName, isTrump, rankOf, suitOf } from '../engine/cards';
+import { type CardId, type Suit, SUIT_NAMES, cardName, isTrump, rankOf, suitOf } from '../engine/cards';
 
 // Scale A (le-tarot.fr), strategy KB §2.1, on the 18 cards as dealt.
 
 export const SUITS: readonly Suit[] = ['S', 'H', 'D', 'C'];
-export const SUIT_NAMES: Record<Suit, string> = { S: 'Pique', H: 'Cœur', D: 'Carreau', C: 'Trèfle' };
 
 export interface HandLine {
   label: string;
@@ -19,7 +18,8 @@ export interface HandPoints {
   lines: HandLine[];
 }
 
-const HONOURS: Record<number, number> = { 14: 6, 13: 3, 12: 2, 11: 1 };
+/** Scale A points of the side honours: Roi 6, Dame 3, Cavalier 2, Valet 1. */
+export const HONOURS: Record<number, number> = { 14: 6, 13: 3, 12: 2, 11: 1 };
 
 export function suitLength(hand: readonly CardId[], s: Suit): number {
   return hand.filter((c) => suitOf(c) === s).length;

@@ -1,4 +1,4 @@
-import { cardName, rankOf, suitOf, type CardId } from '../engine/cards';
+import { SUIT_SYMBOL, type Suit, cardName, rankOf, suitOf, type CardId } from '../engine/cards';
 
 export type CardSize = 'hand' | 'trick' | 'small';
 export type ShowIndex = 'auto' | 'toujours' | 'jamais';
@@ -8,7 +8,6 @@ export function cardImage(c: CardId | 'back'): string {
   return `${import.meta.env.BASE_URL}cards/${file}.webp`;
 }
 
-const SUIT_SYMBOL: Record<string, string> = { S: '♠', H: '♥', D: '♦', C: '♣' };
 const RANK_LETTER: Record<number, string> = { 11: 'V', 12: 'C', 13: 'D', 14: 'R' };
 
 /** Index text: R♥, D♠, C♣, V♦, 10♦, 1♠ (ace); trumps "21"; Excuse "★". */
@@ -17,7 +16,7 @@ export function indexLabel(c: CardId): string {
   const r = rankOf(c);
   const suit = suitOf(c);
   if (suit === 'T') return String(r);
-  return `${RANK_LETTER[r] ?? r}${SUIT_SYMBOL[suit]}`;
+  return `${RANK_LETTER[r] ?? r}${SUIT_SYMBOL[suit as Suit]}`;
 }
 
 function indexVisible(c: CardId, mode: ShowIndex): boolean {

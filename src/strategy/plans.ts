@@ -1,9 +1,9 @@
-import { type CardId, type Suit, isOudler, isTrump, rankOf, suitOf } from '../engine/cards';
+import { type CardId, type Suit, SUIT_NAMES, isOudler, isTrump, rankOf, suitOf } from '../engine/cards';
 import { contractLabel } from '../engine/scoring';
 import type { InfoSet } from '../knowledge/infoset';
 import { bidAdvice } from './bidding';
 import { cardList, frList } from './fr';
-import { type HandLine, SUITS, SUIT_NAMES, handPoints, suitLength } from './handEval';
+import { HONOURS, type HandLine, SUITS, handPoints, suitLength } from './handEval';
 import type { Reason } from './types';
 
 // Hand-level game plan templates, strategy KB §6: T1–T10 for the taker (after the écart),
@@ -42,7 +42,6 @@ export interface PlanFeatures {
   trumps: CardId[];
 }
 
-const HONOUR: Record<number, number> = { 14: 6, 13: 3, 12: 2, 11: 1 };
 /** Honour points from which a hand counts as rich in honours (two Kings) `[OWN]`. */
 const RICH_HONOURS = 12;
 
@@ -52,7 +51,7 @@ export function planFeatures(hand: readonly CardId[]): PlanFeatures {
   const lengths = SUITS.map((s) => suitLength(hand, s));
   const long = Math.max(...lengths);
   const hasPetit = hand.includes('T01');
-  const honourPts = hand.filter((c) => !isTrump(c) && c !== 'EX').reduce((n, c) => n + (HONOUR[rankOf(c)] ?? 0), 0);
+  const honourPts = hand.filter((c) => !isTrump(c) && c !== 'EX').reduce((n, c) => n + (HONOURS[rankOf(c)] ?? 0), 0);
   const has = (s: Suit, r: number) => hand.includes(`${s}${String(r).padStart(2, '0')}`);
   return {
     T,

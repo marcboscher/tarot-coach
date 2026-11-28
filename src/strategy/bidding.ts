@@ -1,8 +1,8 @@
-import { type CardId, isOudler, isTrump, points, rankOf } from '../engine/cards';
+import { type CardId, SUIT_NAMES, isOudler, isTrump, points, rankOf } from '../engine/cards';
 import type { Bid } from '../engine/game';
 import { type Contract, MULT, contractLabel } from '../engine/scoring';
 import type { InfoSet } from '../knowledge/infoset';
-import { SUITS, SUIT_NAMES, handPoints, suitLength } from './handEval';
+import { SUITS, handPoints, suitLength } from './handEval';
 import { frList } from './fr';
 import type { Reason } from './types';
 

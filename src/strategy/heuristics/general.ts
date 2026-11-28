@@ -4,7 +4,7 @@ import { trickWinner } from '../../engine/trick';
 import { capitalize, cardList, withArticle } from '../fr';
 import type { Heuristic, PlayCtx } from './index';
 import {
-  SUIT_NAMES, chelemInProgress, fmtPts, isMaster, isOpponent, masterTrumps, mayHoldTrumpAbove,
+  SUIT_NAMES, chelemStillPossible, fmtPts, isMaster, isOpponent, masterTrumps, mayHoldTrumpAbove,
   behindSeats, oppTrumps, oppTrumpsText, opponents, plural, reason, seatLabel, sideLosers, sideSuits, trumpPlayWords,
   winRisk, winsNow,
 } from './util';
@@ -191,7 +191,7 @@ const MIS_05: Heuristic = {
   id: 'MIS-05', role: 'any', phase: 'endgame', confidence: 'sourced',
   score(ctx, card) {
     if (card !== 'EX') return null;
-    if (ctx.role === 'taker' && chelemInProgress(ctx)) return null; // TKR-18
+    if (ctx.role === 'taker' && chelemStillPossible(ctx)) return null; // TKR-18
     const left = ctx.info.hand.length;
     if (left > 4 || left < 2) return null;
     // The real deadline is trick 17 (2 cards left); before that it is only a reminder.

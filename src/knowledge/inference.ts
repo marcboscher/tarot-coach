@@ -1,5 +1,6 @@
 import { ALL_CARDS, type CardId, type Suit, isKing, isOudler, isTrump, points, rankOf, suitOf } from '../engine/cards';
 import { ledSuit } from '../engine/legality';
+import { LAST_TRICK } from '../engine/trick';
 import type { InfoSet } from './infoset';
 
 /**
@@ -30,8 +31,6 @@ export interface Inferences {
    */
   pointsWon: { taker: number; defense: number };
 }
-
-const LAST_TRICK = 17;
 
 /** Mirrors the engine: chelem announced, or the taker plays the Excuse last having won tricks 1-17. */
 export function chelemInProgress(info: InfoSet, lastCards: { seat: number; card: CardId }[]): boolean {

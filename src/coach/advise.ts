@@ -1,11 +1,12 @@
-import { type CardId, type Suit, isOudler, isTrump, points, rankOf, suitOf } from '../engine/cards';
+import { type CardId, type Suit, SUIT_NAMES, SUIT_SYMBOL, isOudler, isTrump, points, rankOf, suitOf } from '../engine/cards';
 import type { Action } from '../engine/game';
+import { NEEDED } from '../engine/scoring';
+import { LAST_TRICK } from '../engine/trick';
 import { type Inferences, chelemInProgress, infer } from '../knowledge/inference';
 import type { InfoSet } from '../knowledge/infoset';
 import { bidAdvice } from '../strategy/bidding';
 import { type Decision, type RankedAction, decide } from '../strategy/decide';
 import { frList, withArticle } from '../strategy/fr';
-import { SUIT_NAMES } from '../strategy/handEval';
 import type { Reason } from '../strategy/types';
 import { SEAT_NAMES } from '../engine/seats';
 
@@ -81,9 +82,6 @@ function worse(r: RankedAction): string | null {
   return neg ? neg.text : null;
 }
 
-const SUIT_SYMBOL: Record<Suit, string> = { S: '♠', H: '♥', D: '♦', C: '♣' };
-const NEEDED = [56, 51, 41, 36];
-const LAST_TRICK = 17;
 
 /** Public facts from the InfoSet: trumps, kings, oudlers, voids, points. Empty before a taker is known. */
 export function tracking(info: InfoSet): string[] {

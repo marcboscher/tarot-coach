@@ -1,10 +1,9 @@
-import { type CardId, type Suit, isTrump, points, rankOf, suitOf } from '../engine/cards';
+import { type CardId, type Suit, SUIT_NAMES, isTrump, points, rankOf, suitOf } from '../engine/cards';
 import type { GameState } from '../engine/game';
 import { ledSuit } from '../engine/legality';
-import { currentWinner } from '../engine/trick';
+import { LAST_TRICK, currentWinner } from '../engine/trick';
 import { type InfoSet, infoSet } from '../knowledge/infoset';
-import { withArticle } from '../strategy/fr';
-import { SUIT_NAMES } from '../strategy/handEval';
+import { deCard, withArticle } from '../strategy/fr';
 import '../strategy/heuristics/all';
 import { HEURISTICS, type PlayCtx, appliesTo, buildPlayCtx } from '../strategy/heuristics/index';
 import { DEF47_CHARGE, DEF47_CHARGE_POIGNEE, DEF55_SLIPS, DEF55_WINS } from '../strategy/heuristics/defense';
@@ -25,7 +24,6 @@ export interface MoveExplanation {
 
 const MAX_REASONS = 2;
 const LAST_TRICKS = 4; // the Excuse should be placed before the last trick: "late" means the last 4
-const LAST_TRICK = 17; // index of the 18th trick
 
 /** The position just before `seat` played in trick `trickIndex`, as `seat` would see it minus its hand. */
 function publicInfo(s: GameState, trickIndex: number, seat: number, card: CardId): InfoSet {
@@ -128,12 +126,6 @@ function facts(ctx: PlayCtx, who: string, card: CardId, trickIndex: number, expl
     if (rankOf(card) < top) out.push(say('FAIT', `${who} n'a pas d'atout plus fort que le ${top} : on doit monter quand on le peut.`, 'regle.monter'));
   }
   return out;
-}
-
-/** "du 7 de Pique", "de la Dame de Cœur", "de l'As de Trèfle". */
-function deCard(c: CardId): string {
-  const a = withArticle(c);
-  return a.startsWith('le ') ? `du ${a.slice(3)}` : `de ${a}`;
 }
 
 function neutral(ctx: PlayCtx, who: string, card: CardId): string {

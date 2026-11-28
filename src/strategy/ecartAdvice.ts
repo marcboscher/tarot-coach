@@ -1,8 +1,8 @@
-import { type CardId, type Suit, isTrump, points, rankOf, sortHand, suitOf } from '../engine/cards';
+import { type CardId, type Suit, SUIT_NAMES, isTrump, points, rankOf, sortHand, suitOf } from '../engine/cards';
 import { ECART_SIZE, ecartRules } from '../engine/ecart';
 import type { Contract } from '../engine/scoring';
 import { capitalize, cardList as names } from './fr';
-import { SUITS, SUIT_NAMES } from './handEval';
+import { SUITS } from './handEval';
 import type { Reason } from './types';
 
 // Écart advice from the strategy KB §3.1 (ECA-01…ECA-13) and §7 MIS-03.

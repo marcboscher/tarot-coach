@@ -3,7 +3,8 @@ import { type Played, ledSuit } from './legality';
 
 export type Side = 'taker' | 'defense';
 
-const LAST_TRICK = 17;
+/** Index of the 18th and last trick. */
+export const LAST_TRICK = 17;
 
 /** Seat that wins the trick. The Excuse never wins unless `excuseWins` (chelem, last trick). */
 export function trickWinner(trick: Played[], opts: { excuseWins?: boolean } = {}): number {
