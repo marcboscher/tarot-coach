@@ -49,6 +49,11 @@
   -webkit-tap-highlight-color: transparent;
   transition: transform 120ms ease, filter 120ms ease, box-shadow 120ms ease;
 }
+/* Reduced motion: card animations become a plain fade. */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
 .card--hand { --card-w: var(--card-w-hand); }
 .card--trick { --card-w: var(--card-w-trick); }
 .card--small { --card-w: var(--card-w-small); }

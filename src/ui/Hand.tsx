@@ -3,6 +3,7 @@ import type { CardId } from '../engine/cards';
 import { type Forbidden, type Played, legalPlays } from '../engine/legality';
 import type { RuleId } from '../rules/rulebook';
 import { CardView, type ShowIndex } from './CardView';
+import { launchFrom } from './flight';
 import { RulePopover } from './RulePopover';
 
 /** Minimum visible width of each overlapped card (touch target). */
@@ -24,6 +25,8 @@ export interface HandProps {
   advised?: ReadonlySet<CardId>;
   onOpenRule: (id: RuleId) => void;
   showIndex: ShowIndex;
+  /** The deal this hand belongs to: the cards fan in the first time a deal's hand is shown. */
+  dealId?: string;
 }
 
 /** Card width from the viewport: large on a tablet, never so tall that the table runs out of room. */
@@ -63,10 +66,29 @@ function useViewport(ref: { current: HTMLElement | null }): { width: number; vw:
   return size;
 }
 
-export function Hand({ cards, trick, onPlay, forbidden, selected, onToggle, marked, advised, onOpenRule, showIndex }: HandProps) {
+/** Deal animation: per-card stagger and duration (see hand.css), then the class is dropped. */
+const DEAL_STAGGER_MS = 22;
+const DEAL_CARD_MS = 260;
+let lastDealt: string | null = null;
+
+/** True while the hand of a deal not yet shown is fanning in (once per deal, whatever panel shows it). */
+function useDealing(dealId: string | undefined, count: number): boolean {
+  const [dealing, setDealing] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (dealId === undefined || dealId === lastDealt) return;
+    lastDealt = dealId;
+    setDealing(dealId);
+    const t = setTimeout(() => setDealing(null), count * DEAL_STAGGER_MS + DEAL_CARD_MS + 60);
+    return () => clearTimeout(t);
+  }, [dealId]);
+  return dealing !== null && dealing === dealId;
+}
+
+export function Hand({ cards, trick, onPlay, forbidden, selected, onToggle, marked, advised, onOpenRule, showIndex, dealId }: HandProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { width, vw, vh } = useViewport(ref);
   const [explain, setExplain] = useState<Forbidden | null>(null);
+  const dealing = useDealing(dealId, cards.length);
 
   const interactive = !!(onPlay || onToggle);
   const blocked: Record<CardId, Forbidden> = forbidden ?? (onPlay && trick ? legalPlays(cards, trick).forbidden : {});
@@ -78,13 +100,16 @@ export function Hand({ cards, trick, onPlay, forbidden, selected, onToggle, mark
   const tap = (c: CardId) => {
     if (blocked[c]) setExplain(blocked[c]);
     else if (onToggle) onToggle(c);
-    else onPlay?.(c);
+    else if (onPlay) {
+      launchFrom(c, ref.current?.querySelector(`[data-card="${c}"] .card`));
+      onPlay(c);
+    }
   };
 
   return (
     <div
       ref={ref}
-      class={`hand${interactive ? ' hand--active' : ''}`}
+      class={`hand${interactive ? ' hand--active' : ''}${dealing ? ' hand--dealing' : ''}`}
       style={{ '--card-w-hand': `${cardW}px`, '--hand-row-overlap': `${Math.round(cardW * CARD_RATIO * 0.42)}px` }}
     >
       {rowList.map((row, r) => (
@@ -96,8 +121,14 @@ export function Hand({ cards, trick, onPlay, forbidden, selected, onToggle, mark
             return (
               <div
                 key={c}
+                data-card={c}
                 class={`hand__slot${marked?.has(c) ? ' hand__slot--marked' : ''}${advised?.has(c) ? ' hand__slot--advised' : ''}`}
-                style={{ marginLeft: i === 0 ? 0 : `${step - cardW}px`, transform: `translateY(${lift}px) rotate(${tilt}deg)` }}
+                style={{
+                  marginLeft: i === 0 ? 0 : `${step - cardW}px`,
+                  transform: `translateY(${lift}px) rotate(${tilt}deg)`,
+                  '--deal-i': r * perRow + i,
+                  '--deal-dx': `${Math.round((mid - i) * step)}px`,
+                }}
               >
                 <CardView
                   card={c}

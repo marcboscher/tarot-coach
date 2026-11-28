@@ -1,8 +1,10 @@
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { MoveExplanation } from '../coach/coach';
 import type { CardId } from '../engine/cards';
 import type { Played } from '../engine/legality';
 import { type RuleId, rule } from '../rules/rulebook';
 import { CardView, type ShowIndex } from './CardView';
+import { flyFrom, takeLaunch } from './flight';
 import { useDialog } from './useDialog';
 
 /** Screen position of each seat: 0 bottom (you), 1 right, 2 top, 3 left. */
@@ -43,18 +45,28 @@ export function TrickArea({ cards, winner, sweeping, chien, chienLabel, showInde
   if (sweeping && winner !== null) cls.push(`trick--sweep-${SEAT_POS[winner]}`);
   return (
     <div class={cls.join(' ')} onClick={winner !== null ? onTap : undefined} aria-label="Pli en cours">
-      {cards.map((p) => {
-        const explainable = onCardTap && p.seat !== 0;
-        return (
-          <div
-            key={p.card}
-            class={`trick__slot trick__slot--${SEAT_POS[p.seat]}${p.seat === winner ? ' trick__slot--winner' : ''}`}
-            onClick={explainable ? (e) => e.stopPropagation() : undefined}
-          >
-            <CardView card={p.card} size="trick" showIndex={showIndex} onTap={explainable ? () => onCardTap(p.seat) : undefined} />
-          </div>
-        );
-      })}
+      {cards.map((p) => (
+        <TrickSlot key={p.card} played={p} winner={p.seat === winner} showIndex={showIndex} onCardTap={p.seat !== 0 ? onCardTap : undefined} />
+      ))}
+    </div>
+  );
+}
+
+function TrickSlot({ played, winner, showIndex, onCardTap }: { played: Played; winner: boolean; showIndex: ShowIndex; onCardTap?: (seat: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [flown, setFlown] = useState(false);
+  // The human's card flies in from where it was in the hand (the others slide in from their seat, in CSS).
+  useLayoutEffect(() => {
+    const from = played.seat === 0 ? takeLaunch(played.card) : null;
+    if (from && ref.current && flyFrom(ref.current, from)) setFlown(true);
+  }, []);
+  return (
+    <div
+      ref={ref}
+      class={`trick__slot trick__slot--${SEAT_POS[played.seat]}${winner ? ' trick__slot--winner' : ''}${flown ? ' trick__slot--flown' : ''}`}
+      onClick={onCardTap ? (e) => e.stopPropagation() : undefined}
+    >
+      <CardView card={played.card} size="trick" showIndex={showIndex} onTap={onCardTap ? () => onCardTap(played.seat) : undefined} />
     </div>
   );
 }

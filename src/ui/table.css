@@ -429,9 +429,9 @@ h3 {
   width: calc(var(--card-w-trick) * 3);
   height: calc(var(--card-w-trick) * 1.771 * 2.05);
   transition:
-    translate 350ms ease-in,
-    scale 350ms ease-in,
-    opacity 350ms ease-in;
+    translate 300ms ease-in,
+    scale 300ms ease-in,
+    opacity 300ms ease-in;
 }
 .trick--done {
   cursor: pointer;
@@ -474,6 +474,10 @@ h3 {
     0 0 0 3px var(--gilt),
     0 0 18px 4px rgba(255, 214, 120, 0.65);
 }
+/* The human's card flies in from its hand slot instead (TrickArea, Web Animations). */
+.trick__slot--flown .card {
+  animation: none;
+}
 @keyframes in-bottom {
   from { translate: 0 60%; opacity: 0; }
 }
@@ -512,8 +516,18 @@ h3 {
   gap: 6px;
   justify-content: center;
 }
+/* Chien reveal: each card turns face up, one after the other. */
 .chien__cards .card {
-  animation: in-top 300ms ease-out;
+  animation: chien-flip 280ms ease-out both;
+}
+.chien__cards .card:nth-child(2) { animation-delay: 40ms; }
+.chien__cards .card:nth-child(3) { animation-delay: 80ms; }
+.chien__cards .card:nth-child(4) { animation-delay: 120ms; }
+.chien__cards .card:nth-child(5) { animation-delay: 160ms; }
+.chien__cards .card:nth-child(6) { animation-delay: 200ms; }
+@keyframes chien-flip {
+  from { transform: perspective(600px) rotateY(85deg); opacity: 0; }
+  50% { opacity: 1; }
 }
 
 .banner {
@@ -530,6 +544,21 @@ h3 {
 
 .trick__slot .card--tappable {
   cursor: help;
+}
+
+/* Reduced motion: cards fade in place, the collected trick fades out without moving. */
+@media (prefers-reduced-motion: reduce) {
+  .trick__slot .card,
+  .chien__cards .card {
+    animation-name: fade-in;
+  }
+  .trick--sweep-bottom,
+  .trick--sweep-top,
+  .trick--sweep-left,
+  .trick--sweep-right {
+    translate: none;
+    scale: none;
+  }
 }
 
 /* ---------- small screens ---------- */

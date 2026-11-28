@@ -40,6 +40,20 @@
 .hand__slot--advised .card {
   box-shadow: 0 0 0 3px var(--gilt), 0 0 16px 6px rgba(240, 200, 110, 0.75);
 }
+/* Deal: the cards fan out from the centre of the table into the hand, one after the other (once per deal, see Hand). */
+.hand--dealing .hand__slot .card {
+  animation: deal-in 260ms ease-out both;
+  animation-delay: calc(var(--deal-i, 0) * 22ms);
+}
+@keyframes deal-in {
+  from { translate: var(--deal-dx, 0) -22vh; scale: 0.7; opacity: 0; }
+  40% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hand--dealing .hand__slot .card {
+    animation-name: fade-in;
+  }
+}
 @media (hover: hover) {
   .hand--active .card--tappable:not(.card--dimmed):not(.card--selected):hover {
     transform: translateY(-7%);

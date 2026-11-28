@@ -6,7 +6,8 @@ import { type Action, type GameState, IllegalAction } from '../engine/game';
 
 /** How long a completed trick stays on the table before it is collected (tap to collect sooner). */
 export const TRICK_HOLD_MS = 900;
-const SWEEP_MS = 350;
+/** The collected trick slides to its winner (matches the `.trick` transition). */
+export const SWEEP_MS = 300;
 const REDEAL_BANNER_MS = 1800;
 const MAX_REDEALS = 20;
 const ERROR_MS = 4000;

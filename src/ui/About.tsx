@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../coach/report';
 import { Modal } from './Modal';
 
 export function About({ onClose }: { onClose: () => void }) {
@@ -16,6 +17,7 @@ export function About({ onClose }: { onClose: () => void }) {
       <p>Rédigées avec nos propres mots, d'après le règlement officiel de la Fédération Française de Tarot (FFT).</p>
       <h3>Police</h3>
       <p>Cormorant Garamond, sous licence SIL Open Font License.</p>
+      <p>Version {APP_VERSION}</p>
     </Modal>
   );
 }

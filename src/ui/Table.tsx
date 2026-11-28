@@ -158,13 +158,14 @@ export function Table(props: TableProps) {
   const trickIndex = hold ? hold.index : s.tricks.length - 1;
 
   const hand = s.hands[0];
+  const dealId = `${match.seed}-${match.deals.length}-${match.redeals}`; // the hand fans in once per deal
   let bottom;
   if (mine && s.phase === 'bidding') {
     const allowed = legalActions(s).flatMap((a) => (a.type === 'bid' ? [a.bid] : []));
     bottom = (
       <div class="bottom-stack">
         <BidPanel allowed={allowed} onBid={(bid) => onAct({ type: 'bid', seat: 0, bid })} onOpenRule={onOpenRule} />
-        <Hand cards={hand} onOpenRule={onOpenRule} showIndex={showIndex} />
+        <Hand cards={hand} onOpenRule={onOpenRule} showIndex={showIndex} dealId={dealId} />
       </div>
     );
   } else if (mine && s.phase === 'ecart') {
@@ -183,7 +184,7 @@ export function Table(props: TableProps) {
     bottom = (
       <div class="bottom-stack">
         <AnnouncePanel kind="chelem" onChelem={(announce) => onAct({ type: 'chelem', seat: 0, announce })} onOpenRule={onOpenRule} />
-        <Hand cards={hand} onOpenRule={onOpenRule} showIndex={showIndex} />
+        <Hand cards={hand} onOpenRule={onOpenRule} showIndex={showIndex} dealId={dealId} />
       </div>
     );
   } else if (mine && s.phase === 'play' && poigneePending(s, 0)) {
@@ -207,10 +208,11 @@ export function Table(props: TableProps) {
         advised={advised}
         onOpenRule={onOpenRule}
         showIndex={showIndex}
+        dealId={dealId}
       />
     );
   } else {
-    bottom = <Hand cards={hand} onOpenRule={onOpenRule} showIndex={showIndex} />;
+    bottom = <Hand cards={hand} onOpenRule={onOpenRule} showIndex={showIndex} dealId={dealId} />;
   }
 
   return (
