@@ -161,8 +161,20 @@ describe('truthful trump wording (GEN-05, GEN-06)', () => {
     const ctx = buildCtx({ seat: 0, taker: 1, emptyTricks: 6, hand: ['T14', 'T10', 'T03', 'H05'], trick: [{ seat: 3, card: 'T08' }] });
     expect(ctx.legal).toEqual(['T14', 'T10']);
     const r = reasonOf(ctx, 'T10', 'GEN-06')!;
-    expect(r.text).toMatch(/vous devez monter : jouez le 10 d'atout, le plus petit atout qui monte/);
+    expect(r.text).toMatch(/joue après vous\. Vous devez monter : jouez le 10 d'atout, le plus petit atout qui monte/);
     expect(r.text).not.toMatch(/votre plus petit atout/);
+  });
+
+  it('holding the Petit, the lowest other trump is "votre plus petit atout après le Petit"', () => {
+    // Cheap ruff by the taker with the Petit kept (TKR-14 says not to risk it with a defender behind).
+    const ruff = buildCtx({ hand: ['T18', 'T06', 'T02', 'T01', 'H11', 'C08'], trick: [{ seat: 2, card: 'D04' }, { seat: 3, card: 'D03' }], emptyTricks: 7 });
+    expect(reasonOf(ruff, 'T02', 'GEN-05')!.text).toMatch(/votre plus petit atout après le Petit, le 2 d'atout \(gardez le Petit\)/);
+    // Under a partner's winning trump (GEN-06) and a late forced ruff of a partner's card (MIS-13).
+    const under = buildCtx({ seat: 0, taker: 1, emptyTricks: 6, hand: ['T03', 'T09', 'T01', 'H05'], trick: [{ seat: 1, card: 'T07' }, { seat: 2, card: 'T20' }, { seat: 3, card: 'T05' }] });
+    expect(reasonOf(under, 'T03', 'GEN-06')!.text).toMatch(/votre plus petit atout après le Petit, le 3 d'atout/);
+    const late = buildCtx({ seat: 0, taker: 1, emptyTricks: 8, hand: ['T04', 'T11', 'T17', 'T01', 'H05', 'D07'], trick: [{ seat: 3, card: 'S14' }] });
+    const mis13 = ['T04', 'T11', 'T17'].map((c) => reasonOf(late, c, 'MIS-13')).find((r) => r)!;
+    expect(mis13.text).not.toMatch(/votre plus petit atout,/);
   });
 
   it('a sure side card with a partner still to play: "votre camp gagne ce pli"', () => {

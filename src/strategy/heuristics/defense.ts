@@ -6,7 +6,7 @@ import { GENERAL_HEURISTICS } from './general';
 import type { Heuristic, PlayCtx } from './index';
 import {
   SUIT_NAMES, couldHold, fmtPts, isMaster, mayHoldTrumpAbove, myTrumps, plural, reason,
-  seatLabel, sideSuits, trumpPlayWords, winRisk, winsNow,
+  lowestTrumpName, seatLabel, sideSuits, trumpPlayWords, winRisk, winsNow,
 } from './util';
 
 // Defence card-play heuristics (KB §4 DEF-xx, §5 GEN-06, §7 MIS-07…MIS-17).
@@ -300,11 +300,11 @@ const GEN_06: Heuristic = {
     const low = [...(under.length > 0 ? under : cards)].sort((a, b) => points(a) - points(b) || rankOf(a) - rankOf(b))[0];
     if (card !== low || points(card) >= 1.5) return null;
     const w = winningCard(ctx)!;
-    const what = isTrump(card) ? `votre plus petit atout, ${withArticle(card)}` : `votre plus petite carte, ${withArticle(card)}`;
+    const what = isTrump(card) ? lowestTrumpName(ctx, card) : `votre plus petite carte, ${withArticle(card)}`;
     if (under.length === 0) {
       // Forced over the partner, not trying to win: spend the least.
-      const play = isTrump(card) ? `vous devez monter : jouez ${trumpPlayWords(ctx, card).name}` : `jouez la plus petite, ${withArticle(card)}`;
-      return reason(this, `Toutes vos cartes passent au-dessus ${deCard(w.card)} de ${partnerName(ctx, w.seat)}${takerPlayed(ctx) ? '' : ` et ${takerName(ctx)} joue après vous`} : ${play}.`, 3);
+      const play = isTrump(card) ? `. Vous devez monter : jouez ${trumpPlayWords(ctx, card).name}` : ` : jouez la plus petite, ${withArticle(card)}`;
+      return reason(this, `Toutes vos cartes passent au-dessus ${deCard(w.card)} de ${partnerName(ctx, w.seat)}${takerPlayed(ctx) ? '' : ` et ${takerName(ctx)} joue après vous`}${play}.`, 3);
     }
     if (defenceSure(ctx)) {
       return reason(this, `${capitalize(partnerName(ctx, w.seat))} gagne ce pli avec ${withArticle(w.card)} et vous n'avez aucun honneur à y charger : jouez ${what}, et gardez les autres pour la suite.`, 3);
@@ -384,7 +384,7 @@ const MIS_13: Heuristic = {
       if (card !== pick) return null;
       return safe
         ? reason(this, `Vous n'avez plus de cette couleur : vous devez couper ${withArticle(w.card)} de votre partenaire. ${capitalize(withArticle(card))} est le plus petit atout que ${takerName(ctx)} ne pourra pas surcouper.`, 6)
-        : reason(this, `Vous n'avez plus de cette couleur : vous devez couper ${withArticle(w.card)} de votre partenaire. Coupez avec ${withArticle(card)}, votre plus petit atout : si ${takerName(ctx)} surcoupe, vous perdez le moins possible.`, 4);
+        : reason(this, `Vous n'avez plus de cette couleur : vous devez couper ${withArticle(w.card)} de votre partenaire. Coupez avec ${lowestTrumpName(ctx, card)} : si ${takerName(ctx)} surcoupe, vous perdez le moins possible.`, 4);
     }
     if (takerPlayed(ctx)) {
       if (card !== asc[0]) return null;

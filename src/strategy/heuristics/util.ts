@@ -238,9 +238,19 @@ export function trumpPlayWords(ctx: PlayCtx, card: CardId): { name: string; verb
   const led = ledSuit(ctx.trick);
   const verb = led === 'T' ? 'montez' : ctx.trick.some((p) => isTrump(p.card)) ? 'surcoupez' : 'coupez';
   const name = card === lowestHeld
-    ? `votre plus petit atout, ${withArticle(card)}`
+    ? lowestTrumpName(ctx, card)
     : `${withArticle(card)}, le plus petit atout qui ${verb === 'montez' ? 'monte' : 'passe'}`;
   // What an opponent behind would do to beat it.
   const over = led === 'T' ? 'monte au-dessus' : 'surcoupe';
   return { name, verb, over };
+}
+
+/**
+ * "votre plus petit atout, le 2 d'atout" for the lowest trump I hold; "votre plus petit atout après le Petit, le 2
+ * d'atout (gardez le Petit)" when I also hold the Petit, which the advice keeps on purpose.
+ */
+export function lowestTrumpName(ctx: PlayCtx, card: CardId): string {
+  return ctx.info.hand.includes('T01') && card !== 'T01'
+    ? `votre plus petit atout après le Petit, ${withArticle(card)} (gardez le Petit)`
+    : `votre plus petit atout, ${withArticle(card)}`;
 }
