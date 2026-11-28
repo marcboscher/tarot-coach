@@ -119,13 +119,27 @@ describe('App', () => {
     fireEvent.click(button('Chien')!);
     const popover = screen.getByRole('dialog', { name: 'Le chien' });
     expect([...popover.querySelectorAll('.card')].map((c) => c.getAttribute('aria-label'))).toHaveLength(6);
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
+
+    // Undo (back before your bid), pass again: the chien is shown again and blocks again.
+    fireEvent.click(button('Menu')!);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Annuler mon dernier coup' }));
+    expect(load()!.current.phase).toBe('bidding');
+    for (let i = 0; i < 20 && load()!.current.phase === 'bidding'; i++) {
+      if (button('Passe') && !button('Passe')!.disabled) fireEvent.click(button('Passe')!);
+      else await act(() => void vi.advanceTimersByTime(1000));
+    }
+    await act(() => void vi.advanceTimersByTime(10_000));
+    expect(load()!.current.phase).toBe('ecart');
+    expect(button('Continuer')).toBeTruthy();
+    expect(screen.getByText('Touchez « Continuer » pour poursuivre.')).toBeTruthy();
   });
 
   it('dialogs and the menu take focus and close on Escape', () => {
     save(newMatch(7, 3));
     render(<App />);
     fireEvent.click(button('Menu')!);
-    expect(document.activeElement?.getAttribute('role')).toBe('menu');
+    expect(document.activeElement?.textContent).toBe('Feuille de score'); // first enabled item (nothing to undo yet)
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
 
@@ -136,6 +150,22 @@ describe('App', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Paramètres' })).toBeNull();
   });
+
+  for (const bid of ['garde_sans', 'garde_contre'] as const) {
+    it(`no Chien badge for ${bid}`, () => {
+      let m = newMatch(5, 3); // dealer 3: you speak first
+      m = humanAct(m, { type: 'bid', seat: 0, bid });
+      for (let g = 0; g < 50 && m.current.phase !== 'play'; g++) {
+        m = isHumanTurn(m) ? humanAct(m, firstHumanAction(m)) : stepComputer(m);
+      }
+      expect(m.current.phase).toBe('play');
+      expect(['garde_sans', 'garde_contre']).toContain(m.current.contract);
+      save(m);
+      render(<App />);
+      expect(document.querySelector('.plate--taker')).toBeTruthy();
+      expect(button('Chien')).toBeNull();
+    });
+  }
 
   it('undo cancels the pending computer step', async () => {
     save(newMatch(7, 3)); // dealer 3: you speak first

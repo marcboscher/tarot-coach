@@ -33,8 +33,9 @@ export interface TableProps {
 
 const chienRevealed = (s: GameState) => s.phase === 'ecart' && (s.contract === 'prise' || s.contract === 'garde');
 
-function status(s: GameState, turn: number | null): string {
+function status(s: GameState, turn: number | null, chienPending: boolean): string {
   if (turn === null) return '';
+  if (chienPending) return 'Touchez « Continuer » pour poursuivre.';
   const name = SEAT_NAMES[turn];
   switch (s.phase) {
     case 'bidding':
@@ -240,7 +241,7 @@ export function Table(props: TableProps) {
             </button>
           )}
           <p class="center__status" aria-live="polite">
-            {heldTrick && heldTrick.winner !== null ? `Pli pour ${heldTrick.winner === 0 ? 'vous' : SEAT_NAMES[heldTrick.winner]}.` : status(s, turn)}
+            {heldTrick && heldTrick.winner !== null ? `Pli pour ${heldTrick.winner === 0 ? 'vous' : SEAT_NAMES[heldTrick.winner]}.` : status(s, turn, chienPending)}
           </p>
         </div>
         <div class="seat seat--bottom">

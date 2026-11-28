@@ -126,6 +126,7 @@ export function useMatch(speedMs: number, paused = false) {
     },
     undo: () => {
       setHold(null);
+      setChienSeen(null); // the chien may be revealed again in the replayed deal
       commit(undo(match));
     },
     canUndo: match.snapshots.length > 0,
@@ -133,6 +134,7 @@ export function useMatch(speedMs: number, paused = false) {
     skipRedeal: () => {
       if (!redealing) return;
       redeals.current = 0;
+      setRedealStuck(false);
       commit(nextDeal(match));
     },
     newGame: () => {

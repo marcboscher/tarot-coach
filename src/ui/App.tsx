@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { isDealOver } from '../app/controller';
 import { type Settings as SettingsData, loadSettings, saveSettings } from '../app/settings';
 import { contractLabel } from '../engine/scoring';
@@ -153,9 +153,12 @@ export function App() {
 
 type MenuItem = [label: string, run: () => void, disabled?: boolean];
 
-/** Top-bar menu: focus goes to the first item, Escape closes it. */
+/** Top-bar menu: focus goes to the first enabled item, Escape closes it. */
 function Menu({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
   const ref = useDialog<HTMLDivElement>(onClose);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }, []);
   return (
     <>
       <div class="menu__backdrop" onClick={onClose} />
