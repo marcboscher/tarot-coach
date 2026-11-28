@@ -267,6 +267,20 @@ describe('brief situations', () => {
     expect(r.weight).toBeGreaterThanOrEqual(30);
     expect(r.text).toContain('Roi de Cœur');
     expect(r.text).toContain('le preneur a déjà joué');
+    expect(r.text).toMatch(/^Votre partenaire \(.*\) remporte ce pli à coup sûr/);
+  });
+
+  it('a partner still to play after me: only the defence is sure to win, not the named partner (DEF-47)', () => {
+    // The taker (2) led Cœur, partner 3 ruffed with the 19; partner 1 plays after me and could over-ruff.
+    const ctx = buildCtx({
+      seat: 0, taker: 2, emptyTricks: 3,
+      hand: ['H14', 'H03', 'S05', 'S08', 'D07', 'C04', 'T06'],
+      trick: [{ seat: 2, card: 'H07' }, { seat: 3, card: 'T19' }],
+    });
+    const r = reasonOf(ctx, 'H14', 'DEF-47')!;
+    expect(r.weight).toBeGreaterThan(0);
+    expect(r.text).toMatch(/^Votre camp remporte ce pli à coup sûr/);
+    expect(r.text).not.toMatch(/partenaire \(.*\) remporte/);
   });
 
   it('taker still to play after me, partner winning with the 10 → do not charge the Roi (MIS-10)', () => {

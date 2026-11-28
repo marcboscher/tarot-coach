@@ -215,7 +215,8 @@ export function bidAdvice(info: InfoSet): BidAdvice {
 
     // Hard red flags: each lowers the verdict one step.
     if (weakPetit) {
-      downgrade('BID-05', `Votre Petit n'est accompagné que de ${f.nTrumps - 1} autre${f.nTrumps > 2 ? 's' : ''} atout${f.nTrumps > 2 ? 's' : ''} : il sera chassé, ne compte pas et devient un risque.`, 'sourced', 'regle.petit-au-bout');
+      const escort = f.nTrumps <= 1 ? "Votre Petit n'est accompagné d'aucun autre atout" : `Votre Petit n'est accompagné que de ${f.nTrumps - 1} autre${f.nTrumps > 2 ? 's' : ''} atout${f.nTrumps > 2 ? 's' : ''}`;
+      downgrade('BID-05', `${escort} : il sera chassé, ne compte pas et devient un risque.`, 'sourced', 'regle.petit-au-bout');
       if (c === 'garde') downgrade('MIS-02', `Garder avec un Petit si peu gardé en comptant sur le chien est une erreur classique : il ne contient en moyenne que ${frCount(f.chienTrumps, 'atout')}.`, 'sourced', 'regle.petit-au-bout');
     }
     // BID-11: Sans/Contre need a safe Petit (sans chien ni écart pour le protéger).

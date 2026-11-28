@@ -163,9 +163,10 @@ function besideDefense(info: InfoSet): string {
 }
 
 /**
- * Oudlers sure to end in the taker's pile: those already in his tricks, plus the 21 and the Excuse known to be in
- * his hand (my own hand when I am the taker; a seen chien or a poignée otherwise) — neither can be captured.
- * The Petit counts only once won. `decided`: the final side of all three oudlers is known.
+ * Oudlers sure to end in the taker's pile: those already in his tricks, plus the 21 known to be in his hand (my own
+ * hand when I am the taker; a seen chien or a poignée otherwise) — it cannot be captured. The Petit counts only once
+ * won, the Excuse only once played (kept to the last trick, it goes to that trick's winner). `decided`: the final
+ * side of all three oudlers is known.
  */
 function takerOudlers(info: InfoSet, inf: Inferences): { sure: number; decided: boolean } {
   let sure = 0;
@@ -181,12 +182,12 @@ function takerOudlers(info: InfoSet, inf: Inferences): { sure: number; decided: 
       if (side === info.taker) sure++;
     }
   });
-  for (const c of ['T21', 'EX']) {
-    if (inf.played.has(c)) continue;
-    const holder = info.hand.includes(c) ? info.seat : inf.knownHolders[c];
-    if (holder === undefined) continue;
-    known++;
-    if (holder === info.taker) sure++;
+  if (!inf.played.has('T21')) {
+    const holder = info.hand.includes('T21') ? info.seat : inf.knownHolders['T21'];
+    if (holder !== undefined) {
+      known++;
+      if (holder === info.taker) sure++;
+    }
   }
   return { sure, decided: known === 3 };
 }

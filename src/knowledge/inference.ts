@@ -23,7 +23,11 @@ export interface Inferences {
   oudlersOut: CardId[];
   /** Unplayed cards whose holder is certain, other than my own: poignée-shown cards, and (defender view) chien cards the taker had to keep. */
   knownHolders: Record<CardId, number>;
-  /** Card points of completed tricks credited to each side (Excuse and écart/chien subtleties ignored). */
+  /**
+   * Card points of completed tricks credited to each side. The Excuse follows the engine (kept by its side for
+   * 0.5 paid to the winner; on the last trick, to the winner unless a chelem is under way); the écart and the
+   * chien are not included.
+   */
   pointsWon: { taker: number; defense: number };
 }
 

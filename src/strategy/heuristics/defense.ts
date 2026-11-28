@@ -5,7 +5,7 @@ import { capitalize, cardList, withArticle } from '../fr';
 import { GENERAL_HEURISTICS } from './general';
 import type { Heuristic, PlayCtx } from './index';
 import {
-  SUIT_NAMES, couldHold, fmtPts, isMaster, mayHoldTrumpAbove, myTrumps, plural, reason,
+  SUIT_NAMES, behindSeats, couldHold, fmtPts, isMaster, mayHoldTrumpAbove, myTrumps, plural, reason,
   lowestTrumpName, seatLabel, sideSuits, trumpPlayWords, winRisk, winsNow,
 } from './util';
 
@@ -248,7 +248,9 @@ const DEF_47: Heuristic = {
     const key = (c: CardId) => points(c) + (takerVoidIn(ctx, suitOf(c) as Suit) ? 1.5 : 0) + (endangered(ctx, c) ? 0.5 : 0);
     const top = [...cands].sort((a, b) => key(b) - key(a) || points(b) - points(a))[0];
     const w = winningCard(ctx)!;
-    const head = `${capitalize(partnerName(ctx, w.seat))} remporte ce pli à coup sûr, car ${sureWhy(ctx)}`;
+    // With another defender still to play, only the defence's win is certain (he may overtake the partner).
+    const winner = behindSeats(ctx).some((x) => isPartner(ctx, x)) ? 'Votre camp' : capitalize(partnerName(ctx, w.seat));
+    const head = `${winner} remporte ce pli à coup sûr, car ${sureWhy(ctx)}`;
     const poignee = takerPoignee(ctx) ? ' Contre une poignée, déchargez vos points le plus tôt possible.' : '';
     if (card !== top) {
       return reason(this, `${head} : ${withArticle(card)} (${fmtPts(points(card))}) peut aussi y aller, mais chargez d'abord ${withArticle(top)}.${poignee}`, DEF47_ALSO);

@@ -137,6 +137,18 @@ describe('bidAdvice', () => {
     expect(p.verdict).toBe(p.adjusted >= 44 ? 'recommandé' : p.adjusted >= 36 ? 'limite' : 'déconseillé');
   });
 
+  it('BID-05 with a lone Petit says it has no other trump (not "que de 0 autre atout")', () => {
+    const lone: CardId[] = ['T01', 'EX', 'S14', 'S13', 'S12', 'S11', 'S10', 'H14', 'H13', 'H12', 'D14', 'D13', 'D12', 'C14', 'C13', 'C12', 'C11', 'C10'];
+    const texts = bidAdvice(info(lone)).options.flatMap((o) => o.reasons).filter((x) => x.id === 'BID-05').map((x) => x.text);
+    expect(texts.length).toBeGreaterThan(0);
+    for (const t of texts) {
+      expect(t).toMatch(/^Votre Petit n'est accompagné d'aucun autre atout/);
+      expect(t).not.toMatch(/que de 0/);
+    }
+    const four = row(bidAdvice(info(PETIT4)), 'garde').reasons.find((x) => x.id === 'BID-05')!;
+    expect(four.text).toMatch(/^Votre Petit n'est accompagné que de 3 autres atouts/);
+  });
+
   it('downgrades a Petit 4th (BID-05) with a sourced reason', () => {
     const r = handPoints(PETIT4);
     expect(r.total).toBeGreaterThanOrEqual(60);
