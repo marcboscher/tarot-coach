@@ -13,6 +13,13 @@ describe('rng', () => {
       expect(x).toBeLessThan(1);
     }
   });
+  it('is pinned to a fixed value for a fixed seed', () => {
+    expect(makeRng(42)()).toBe(0.6011037519201636);
+  });
+  it('shuffle with a fixed seed changes the order', () => {
+    const src = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    expect(shuffle(src, makeRng(42))).not.toEqual(src);
+  });
   it('shuffle permutes without mutating', () => {
     const src = [1, 2, 3, 4, 5, 6, 7, 8];
     const out = shuffle(src, makeRng(3));

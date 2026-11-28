@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectPiles, trickWinner } from '../../src/engine/trick';
+import { collectPiles, currentWinner, trickWinner } from '../../src/engine/trick';
 import type { Played } from '../../src/engine/legality';
 
 const p = (seat: number, card: string): Played => ({ seat, card });
@@ -93,5 +93,20 @@ describe('collectPiles', () => {
     );
     expect(r.defense.sort()).toEqual(['H02', 'H03', 'H04', 'H05']);
     expect(r.taker).toEqual([]);
+  });
+});
+
+describe('currentWinner', () => {
+  it('is null for an empty or Excuse-only trick', () => {
+    expect(currentWinner([])).toBeNull();
+    expect(currentWinner([p(2, 'EX')])).toBeNull();
+  });
+  it('ignores a leading Excuse', () => {
+    expect(currentWinner([p(2, 'EX'), p(3, 'H02')])).toBe(3);
+  });
+  it('tracks the winner of a partial trick', () => {
+    expect(currentWinner([p(0, 'H10')])).toBe(0);
+    expect(currentWinner([p(0, 'H10'), p(1, 'H12'), p(2, 'S14')])).toBe(1);
+    expect(currentWinner([p(0, 'H10'), p(1, 'T02')])).toBe(1);
   });
 });

@@ -18,6 +18,11 @@ export function trickWinner(trick: Played[], opts: { excuseWins?: boolean } = {}
   return pool.reduce((best, p) => (rankOf(p.card) > rankOf(best.card) ? p : best)).seat;
 }
 
+/** Winner so far of a partial trick; null while it holds no non-Excuse card. */
+export function currentWinner(trick: Played[]): number | null {
+  return trick.some((p) => p.card !== 'EX') ? trickWinner(trick) : null;
+}
+
 /**
  * Splits the played tricks into the two sides' piles (taker alone vs the three defenders).
  * `winner` of each trick is taken as given. The Excuse stays with its owner's side, with a
