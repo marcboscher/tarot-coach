@@ -157,7 +157,7 @@ export function bidAdvice(info: InfoSet): BidAdvice {
     if (controls < needed) {
       const how = shaped ? 'Roi ou coupe' : 'Roi, coupe ou courte couleur que l\'écart peut vider';
       // Counting a short suit as a control (the écart can clear it) is our own reading of BID-07.
-      adjust('BID-07', `${f.oudlers === 0 ? 'Sans bout' : `Avec ${pl(f.oudlers, 'bout')}`}, il faut tenir ${needed} couleurs (${how}) ; ${controls === 0 ? "vous n'en tenez aucune" : `vous n'en tenez que ${controls}`}`, -CONTROL_PENALTY * (needed - controls), shaped ? 'sourced' : 'own', 'regle.points');
+      adjust('BID-07', `${f.oudlers === 0 ? 'Sans bout' : `Avec ${pl(f.oudlers, 'bout')}`}, il faut tenir ${pl(needed, 'couleur')} (${how}) ; ${controls === 0 ? "vous n'en tenez aucune" : `vous n'en tenez que ${controls}`}`, -CONTROL_PENALTY * (needed - controls), shaped ? 'sourced' : 'own', 'regle.points');
     }
     if (f.oudlers === 3 && !weakPetit && (f.nTrumps < 7 || f.bigTrumps < 2)) {
       adjust('BID-06', `Vous avez les trois bouts mais seulement ${trumpsPhrase(f.nTrumps, f.bigTrumps)} : comptez sur la perte du Petit, et l'objectif passerait de 36 à 41 points`, -5, 'sourced', 'regle.points');

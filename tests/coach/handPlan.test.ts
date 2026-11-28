@@ -9,6 +9,7 @@ import { HEURISTICS } from '../../src/strategy/heuristics';
 import '../../src/strategy/heuristics/all';
 import type { Reason } from '../../src/strategy/types';
 import { STRONG, WEAK } from '../strategy/hands';
+import { playDeal } from '../knowledge/helpers';
 
 /** KB ids: bold headings `**XXX-nn`, template ids T1–T10 / D1–D9 and MIS-xx table rows. */
 function kbIds(): Set<string> {
@@ -104,6 +105,92 @@ describe('handPlan', () => {
   });
 });
 
+describe('handPlan: one hand per KB §6 template', () => {
+  const H = (s: string) => s.split(' ');
+  const taker: [string, CardId[], InfoSet['poignees']?][] = [
+    ['T10', H('T21 T20 T19 T18 T17 T16 T15 T14 T13 T12 T11 T10 EX H14 H13 H12 S14 S13')],
+    ['T9', H('T21 T19 T17 T15 T13 T11 T09 T07 T05 T03 S14 S05 H06 H04 D07 D03 C08 C02'),
+      [{ seat: 0, size: 'simple', cards: H('T21 T19 T17 T15 T13 T11 T09 T07 T05 T03') }]],
+    ['T8', H('T21 T20 T19 T12 T10 T08 T05 S14 S10 S07 S04 S02 H13 H05 D11 D06 C09 C03')],
+    ['T1', H('T21 T20 T19 T18 T10 T07 T05 T03 T01 S14 S13 S05 H14 H06 D14 D04 C12 C03')],
+    ['T2', H('T21 T18 T17 T16 T12 T10 T08 T05 T02 S13 S09 S07 S06 S04 H05 H03 D06 C04')],
+    ['T3', LONG_HEART],
+    ['T4', H('T21 T15 T11 T07 T04 S14 S13 S06 H14 H12 H05 D14 D09 D03 C11 C08 C05 C02')],
+    ['T5', WEAK],
+    ['T6', THREE_BOUTS],
+  ];
+  for (const [profile, hand, poignees] of taker) {
+    it(`taker ${profile}`, () => expect(handPlan(playing(hand, { poignees })).profile).toBe(profile));
+  }
+  it('taker T7', () => expect(handPlan(playing(PETIT4, { contract: 'garde_sans' })).profile).toBe('T7'));
+
+  const defence: [string, CardId[]][] = [
+    ['D1', DEF_HAND],
+    ['D2', H('T15 T13 T11 T09 T07 T05 S10 S08 S06 H09 H07 H05 D10 D08 D06 C10 C08 C06')],
+    ['D3', PETIT4],
+    ['D4', H('T01 T20 T17 T09 T06 S10 S08 S06 H09 H07 H05 D10 D08 D06 C10 C08 C06 C04')],
+    // 5 trumps without a big one, 20 honour points: a point supplier, not a weak hand.
+    ['D5', H('T15 T12 T09 T06 T03 S14 S12 S05 H13 H11 H04 D14 D07 D02 C12 C08 C03 C02')],
+    ['D6', WEAK],
+  ];
+  for (const [profile, hand] of defence) {
+    it(`defender ${profile}`, () => expect(handPlan(playing(hand, { taker: 1 })).profile).toBe(profile));
+  }
+  it('defender D7, D8, D9 (chien and poignée)', () => {
+    const poignee = { seat: 1, size: 'simple' as const, cards: H('T21 T19 T18 T17 T15 T14 T13 T12 T10 T09') };
+    expect(handPlan(playing(DEF_HAND, { taker: 1, contract: 'garde_sans', poignees: [poignee] })).profile).toBe('D7');
+    expect(handPlan(playing(DEF_HAND, { taker: 1, chien: H('S02 S03 H11 D01 D02 C01') })).profile).toBe('D8');
+    expect(handPlan(playing(DEF_HAND, { taker: 1, chien: H('T19 T09 T04 S02 H11 D01') })).profile).toBe('D9');
+  });
+
+  it('wording: true sequences only, honours named, plurals agree, no empty lists', () => {
+    const t1 = allText(handPlan(playing(H('T21 T20 T19 T18 T10 T07 T05 T03 T01 S14 S13 S05 H14 H06 D14 D04 C12 C03'))));
+    expect(t1).toMatch(/séquence \(le 21, le 20, le 19 et le 18\)/);
+    // 21, 19, 18 (no 20): not a sequence.
+    const gap = allText(handPlan(playing(H('T21 T19 T18 T17 T10 T07 T05 T03 T01 S14 S13 S05 H14 H06 D14 D04 C12 C03'))));
+    expect(gap).not.toMatch(/séquence/);
+    // Honour-rich without a King.
+    const noKing = allText(handPlan(playing(H('T21 T15 T11 T07 T04 S13 S12 S11 S03 H13 H12 H11 H02 D13 D05 C04 C03 C02'))));
+    expect(noKing).toMatch(/Vos honneurs \(/);
+    expect(noKing).not.toMatch(/\(\)/);
+    expect(allText(handPlan(playing(PETIT4, { taker: 1 })))).toMatch(/3 autres atouts/);
+    // Petit + Excuse as the only trumps: no "plus gros atout" signal.
+    const lone = allText(handPlan(playing(H('T01 EX S14 S09 S05 S03 H13 H08 H04 H02 D11 D07 D05 D02 C10 C06 C04 C02'), { taker: 1 })));
+    expect(lone).not.toMatch(/plus gros atout/);
+  });
+
+  it('a strong Garde Contre hand with three bouts is not T6, and plays without écart advice', () => {
+    const hand = H('T21 T20 T19 T18 T17 T15 T12 T09 T05 T01 EX S14 S13 H14 H06 D14 D04 C05');
+    const p = handPlan(playing(hand, { contract: 'garde_contre' }));
+    expect(p.profile).not.toBe('T6');
+    expect(allText(p)).not.toMatch(/écart/);
+  });
+
+  it('after the écart, taker plans give no écart instructions', () => {
+    for (const hand of [PETIT4, THREE_BOUTS, LONG_HEART, DEF_HAND, STRONG, WEAK]) {
+      for (const contract of ['garde', 'garde_sans'] as const) expect(allText(handPlan(playing(hand, { contract })))).not.toMatch(/[àÀ] l'écart/);
+    }
+  });
+});
+
+describe('handPlan is frozen for the deal', () => {
+  it('the taker keeps the post-écart plan while cards are played; defenders keep theirs', () => {
+    const start = playDeal('garde', 0, 3);
+    const later = playDeal('garde', 30, 3);
+    expect(later.tricks.length).toBeGreaterThan(5);
+    for (const seat of [0, 1, 2, 3]) expect(handPlan(infoSet(later, seat))).toEqual(handPlan(infoSet(start, seat)));
+  });
+
+  it('during the écart the taker plan reads the 18 dealt cards', () => {
+    let s = newDeal(3, 3);
+    s = apply(s, { type: 'bid', seat: 0, bid: 'garde' });
+    while (s.phase === 'bidding') s = apply(s, { type: 'bid', seat: s.turn, bid: 'passe' });
+    expect(s.phase).toBe('ecart');
+    const p = handPlan(infoSet(s, 0));
+    expect(p.strength.points).toBe(handPlan(infoSet(newDeal(3, 3), 0)).strength.points);
+  });
+});
+
 describe('bidGuide', () => {
   it('has a row per bid with multiplier, chien handling, stake and verdict', () => {
     const g = bidGuide(bidding(LONG_HEART));
@@ -186,5 +273,11 @@ describe('hidden information', () => {
     s = apply(s, { type: 'bid', seat: 2, bid: 'passe' });
     s = apply(s, { type: 'bid', seat: 3, bid: 'passe' });
     checkAt(s);
+    // The hidden chien of the Garde Sans swapped with an opponent's card: seat 0 sees no difference.
+    const c = s.chien[0];
+    const o = s.hands[2][0];
+    const s2 = { ...s, chien: s.chien.map((x) => (x === c ? o : x)), hands: s.hands.map((h, i) => (i === 2 ? h.map((x) => (x === o ? c : x)) : h)) };
+    expect(infoSet(s2, 0)).toEqual(infoSet(s, 0));
+    expect(handPlan(infoSet(s2, 0))).toEqual(handPlan(infoSet(s, 0)));
   });
 });
