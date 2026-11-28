@@ -54,7 +54,9 @@ function rankOptions(info: InfoSet): { ranked: RankedAction[]; candidates?: Rank
         verdict: o.verdict,
         row: {
           action: { type: 'bid', seat, bid: o.bid } as Action,
-          score: VERDICT_RANK[o.verdict] + (o.bid === advice.recommended ? 1 : 0),
+          // The recommended bid always ranks first, even when a lower bid has a better verdict ('limite' Garde
+          // reached through BID-02 vs a 'recommandé' Prise): decide() and bidAdvice() must agree.
+          score: VERDICT_RANK[o.verdict] + (o.bid === advice.recommended ? 1.5 : 0),
           reasons: o.reasons,
         },
       }));

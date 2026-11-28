@@ -43,8 +43,10 @@ export function suggestEcart(hand24: CardId[], contract: Contract): { cards: Car
   const voidsNow = () => SUITS.filter((s) => suitCards(s).every((c) => chosen.includes(c))).length;
   const limit = maxVoids(nTrumps, hasPetit);
 
-  // ECA-02: void short dead suits first (no Roi, at most 4 cards; long suits are kept, ECA-05).
-  const voidable = SUITS.filter((s) => !hasKing(s) && len(s) >= 1 && len(s) <= 4)
+  // ECA-02: void short dead suits first (no Roi, at most 4 cards; long suits are kept, ECA-05; a Dame-Cavalier
+  // mariage is kept too, ECA-06).
+  const mariage = (s: Suit) => !hasKing(s) && hand24.includes(`${s}13`) && hand24.includes(`${s}12`);
+  const voidable = SUITS.filter((s) => !hasKing(s) && !mariage(s) && len(s) >= 1 && len(s) <= 4)
     .sort((a, b) => len(a) - len(b) || suitCards(a).reduce((t, c) => t + points(c), 0) - suitCards(b).reduce((t, c) => t + points(c), 0));
   const voided: Suit[] = [];
   for (const s of voidable) {
@@ -63,7 +65,7 @@ export function suggestEcart(hand24: CardId[], contract: Contract): { cards: Car
     if (hasKing(s)) return (r === 13 ? 600 : r >= 11 ? 500 : 400) + r; // King guards and K-Q-x (ECA-10).
     if (len(s) >= 5) return 300 + r; // Long suit kept whole (ECA-05).
     if (r >= 11) {
-      if (hand24.includes(`${s}13`) && hand24.includes(`${s}12`) && r >= 12) return 200 + r; // Small mariage (ECA-06).
+      if (mariage(s) && r >= 12) return 350 + r; // Small mariage, kept before the long suit's small cards (ECA-06).
       return isFragile(c, len(s), false) ? -r : 150 + r; // Fragile honour: bank its points (ECA-07).
     }
     return 20 + 15 * len(s) + r; // Small cards, shortest suit first.
@@ -145,8 +147,7 @@ export function suggestEcart(hand24: CardId[], contract: Contract): { cards: Car
     if (len(s) >= 5 && suitCards(s, chosen).length === 0) {
       add('ECA-05', `Vous gardez vos ${len(s)} cartes à ${SUIT_NAMES[s]} : cette longue fera tomber les atouts adverses.`, 0);
     }
-    const mariage = !hasKing(s) && hand24.includes(`${s}13`) && hand24.includes(`${s}12`);
-    if (mariage && !chosen.includes(`${s}13`) && !chosen.includes(`${s}12`)) {
+    if (mariage(s) && !chosen.includes(`${s}13`) && !chosen.includes(`${s}12`)) {
       add('ECA-06', `Vous gardez Dame et Cavalier de ${SUIT_NAMES[s]} : une fois le Roi tombé, ce sont deux plis.`, 0);
     }
   }
