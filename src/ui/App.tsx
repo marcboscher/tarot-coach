@@ -194,11 +194,12 @@ export function App() {
 
 const DECISION_PHASES = new Set<GameState['phase']>(['bidding', 'ecart', 'announce', 'play']);
 
-/** Cards that glow in the hand: the recommended card or écart. */
+/** Cards that glow in the hand: the recommended card, écart or poignée. */
 function advisedCards(a: Advice): ReadonlySet<CardId> | undefined {
   const r = a.recommended;
   if (r.type === 'play') return new Set([r.card]);
   if (r.type === 'ecart') return new Set(r.cards);
+  if (r.type === 'poignee' && r.cards) return new Set(r.cards);
   return undefined;
 }
 

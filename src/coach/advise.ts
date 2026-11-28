@@ -1,20 +1,20 @@
-import { type CardId, type Suit, isOudler, isTrump, rankOf, suitOf } from '../engine/cards';
+import { type CardId, type Suit, isOudler, isTrump, points, rankOf, suitOf } from '../engine/cards';
 import type { Action } from '../engine/game';
-import { type Inferences, infer } from '../knowledge/inference';
+import { type Inferences, chelemInProgress, infer } from '../knowledge/inference';
 import type { InfoSet } from '../knowledge/infoset';
 import { bidAdvice } from '../strategy/bidding';
 import { type RankedAction, decide } from '../strategy/decide';
 import { frList, withArticle } from '../strategy/fr';
 import { SUIT_NAMES } from '../strategy/handEval';
 import type { Reason } from '../strategy/types';
-import { SEAT_NAMES } from '../ui/format';
+import { SEAT_NAMES } from '../engine/seats';
 
 // The "Conseil" button: what to do now, why, and what the coach is keeping track of.
 // Reads the coached seat's InfoSet only.
 
 export interface Advice {
   recommended: Action;
-  /** Up to 3 reasons supporting the recommendation. */
+  /** Up to 3 reasons supporting the recommendation (or, for a declined chelem/poignée, why not declare). */
   why: Reason[];
   /** Public facts the coach is tracking (French, at most 5 lines). */
   tracking: string[];
@@ -29,7 +29,26 @@ const BIG_TRUMP = 18;
 
 export function advise(info: InfoSet): Advice {
   const d = decide(info); // no rng: the best option, deterministically
-  return { recommended: d.action, why: d.summary, tracking: tracking(info), alternative: alternative(info, d.action, d.ranked) };
+  return { recommended: d.action, why: why(d.action, d.summary, d.ranked), tracking: tracking(info), alternative: alternative(info, d.action, d.ranked) };
+}
+
+const neutral = (text: string): Reason => ({ id: 'NEUTRE', text, weight: 0, confidence: 'own' });
+
+/**
+ * Only reasons that support the recommendation. Declining a chelem or a poignée is explained by the
+ * reasons against declaring (kept as they are). With nothing positive left, a neutral line that is true.
+ */
+function why(chosen: Action, summary: Reason[], ranked: RankedAction[]): Reason[] {
+  const declines = (chosen.type === 'chelem' && !chosen.announce) || (chosen.type === 'poignee' && chosen.cards === null);
+  if (declines) return summary;
+  if (chosen.type === 'play' && ranked.length === 1) return [neutral('Seule carte jouable.')];
+  const positive = summary.filter((r) => r.weight > 0);
+  if (positive.length > 0) return positive;
+  if (chosen.type !== 'play') return [neutral('Les autres options sont moins bonnes ici.')];
+  const best = ranked.find((r) => same(r.action, chosen))!;
+  const others = ranked.filter((r) => r !== best);
+  if (others.every((r) => r.score === best.score)) return [neutral('Aucune carte ne se détache ici : celle-ci en vaut une autre.')];
+  return [neutral("Rien de particulier pour cette carte, mais les autres ont plus d'inconvénients ici.")];
 }
 
 function same(a: Action, b: Action): boolean {
@@ -60,6 +79,7 @@ function worse(r: RankedAction): string | null {
 
 const SUIT_SYMBOL: Record<Suit, string> = { S: '♠', H: '♥', D: '♦', C: '♣' };
 const NEEDED = [56, 51, 41, 36];
+const LAST_TRICK = 17;
 
 /** Public facts from the InfoSet: trumps, kings, oudlers, voids, points. Empty before a taker is known. */
 export function tracking(info: InfoSet): string[] {
@@ -77,7 +97,8 @@ function trumpLine(inf: Inferences, chienUnseen: boolean): string {
   const n = inf.trumpsOut;
   const big = inf.unseen.filter((c) => isTrump(c) && (rankOf(c) >= BIG_TRUMP || c === 'T01')).sort((a, b) => rankOf(b) - rankOf(a));
   const names = big.map((c) => (c === 'T01' ? 'le Petit' : `le ${rankOf(c)}`));
-  const dont = names.length > 0 ? `, dont ${frList(names)}` : '';
+  // Garde Sans / Contre: any of them may be in the unseen chien.
+  const dont = names.length > 0 ? `, dont ${chienUnseen ? 'peut-être ' : ''}${frList(names)}` : '';
   if (chienUnseen) return `Atouts restants chez les autres : au plus ${n}${dont} (d'autres sont peut-être au chien)`;
   return `Atouts restants chez les autres : ${n}${dont}`;
 }
@@ -107,7 +128,7 @@ function voidLine(info: InfoSet, inf: Inferences): string | null {
     if (!v || v.size === 0) continue;
     const suits = (['S', 'H', 'D', 'C'] as Suit[]).filter((s) => v.has(s)).map((s) => SUIT_NAMES[s]);
     const items = [...suits.map((s) => `de ${s}`), ...(v.has('T') ? ["d'atout"] : [])];
-    parts.push(`${SEAT_NAMES[seat]} n'a plus ${items.join(' ni ')}`);
+    parts.push(`${SEAT_NAMES[seat]} ${seat === 0 ? "n'avez" : "n'a"} plus ${items.join(' ni ')}`);
   }
   return parts.length > 0 ? `${parts.join(' ; ')}.` : null;
 }
@@ -120,17 +141,31 @@ function pointsLine(info: InfoSet, inf: Inferences): string {
   const target = NEEDED[oudlers];
   const who = info.seat === info.taker ? 'vous visez' : 'le preneur vise';
   const count = oudlers === 0 ? "aucun oudler pris pour l'instant" : `${oudlers} oudler${oudlers > 1 ? 's' : ''} pris pour l'instant`;
-  return `Points dans les plis : preneur ${fmt(taker)}, défense ${fmt(defense)} ; ${who} ${decided ? '' : 'environ '}${target} (${count}).`;
+  return `Points dans les plis : preneur ${fmt(taker)}${besideTaker(info)}, défense ${fmt(defense)}${besideDefense(info)} ; ${who} ${decided ? '' : 'environ '}${target} (${count}).`;
 }
 
-/** Oudlers already in the taker's tricks (the Excuse stays with the side that played it, except on the last trick). */
+/** What the taker's camp gets besides his tricks: his écart (its points, for the taker himself) or the Garde Sans chien. */
+function besideTaker(info: InfoSet): string {
+  if (info.contract === 'garde_sans') return ' + le chien';
+  if (info.contract === 'garde_contre') return '';
+  if (info.seat === info.taker) return ` + écart ${fmt(info.myEcart.reduce((sum, c) => sum + points(c), 0))}`;
+  return ' + son écart';
+}
+
+function besideDefense(info: InfoSet): string {
+  return info.contract === 'garde_contre' ? ' + le chien' : '';
+}
+
+/** Oudlers already in the taker's tricks. */
 function takerOudlers(info: InfoSet): number {
   let n = 0;
   info.tricks.forEach((t, i) => {
     if (t.winner === null) return;
     for (const p of t.cards) {
       if (!isOudler(p.card)) continue;
-      const side = p.card === 'EX' && i < 17 ? p.seat : t.winner;
+      // The Excuse stays with its owner, except on the last trick where it goes to the winner (unless a chelem is under way).
+      const owner = p.card === 'EX' && (i < LAST_TRICK || chelemInProgress(info, t.cards));
+      const side = owner ? p.seat : t.winner;
       if (side === info.taker) n++;
     }
   });

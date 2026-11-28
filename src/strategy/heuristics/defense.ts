@@ -225,6 +225,11 @@ function chargeCandidates(ctx: PlayCtx): CardId[] {
   return ctx.legal.filter((c) => sideCard(c) && points(c) >= 1.5 && !mis11(ctx, c));
 }
 
+/** DEF-47 branch weights: the card to charge first (alone / against a poignée), or another that may follow it. */
+export const DEF47_CHARGE = 30;
+export const DEF47_CHARGE_POIGNEE = 35;
+export const DEF47_ALSO = 10;
+
 /** DEF-47 (+ DEF-41/42/48): when the defence surely wins the trick, load it with points. */
 const DEF_47: Heuristic = {
   id: 'DEF-47', role: 'defense', phase: 'follow', confidence: 'sourced',
@@ -238,7 +243,7 @@ const DEF_47: Heuristic = {
     const head = `${capitalize(partnerName(ctx, w.seat))} remporte ce pli à coup sûr, car ${sureWhy(ctx)}`;
     const poignee = takerPoignee(ctx) ? ' Contre une poignée, déchargez vos points le plus tôt possible.' : '';
     if (card !== top) {
-      return reason(this, `${head} : ${withArticle(card)} (${fmtPts(points(card))}) peut aussi y aller, mais chargez d'abord ${withArticle(top)}.${poignee}`, 10);
+      return reason(this, `${head} : ${withArticle(card)} (${fmtPts(points(card))}) peut aussi y aller, mais chargez d'abord ${withArticle(top)}.${poignee}`, DEF47_ALSO);
     }
     let why = '';
     if (isDiscard(ctx, card)) {
@@ -246,7 +251,7 @@ const DEF_47: Heuristic = {
       if (takerVoidIn(ctx, s)) why = ` Le preneur coupe ${SUIT_NAMES[s]} : ces points ne feraient jamais de pli autrement.`;
       else if (endangered(ctx, card)) why = ` C'est votre honneur le plus exposé (${plural(suitCards(ctx, s).length, 'carte')} à ${SUIT_NAMES[s]}).`;
     }
-    return reason(this, `${head} : chargez ${withArticle(card)} (${fmtPts(points(card))}).${why}${poignee}`, poignee ? 35 : 30);
+    return reason(this, `${head} : chargez ${withArticle(card)} (${fmtPts(points(card))}).${why}${poignee}`, poignee ? DEF47_CHARGE_POIGNEE : DEF47_CHARGE);
   },
 };
 
@@ -287,6 +292,10 @@ const DEF_20: Heuristic = {
   },
 };
 
+/** DEF-55 positive branch weights: the Petit wins a trick the taker can no longer take / slips under a partner's sure trump. */
+export const DEF55_WINS = 35;
+export const DEF55_SLIPS = 40;
+
 /** DEF-55 / DEF-57: save the Petit under a partner's sure trump; never expose it. */
 const DEF_55: Heuristic = {
   id: 'DEF-55', role: 'defense', phase: 'endgame', confidence: 'sourced',
@@ -298,14 +307,14 @@ const DEF_55: Heuristic = {
     if (winsNow(ctx, card)) {
       const risk = winRisk(ctx, card);
       if (risk.kind === 'sure') {
-        return reason(this, `Le Petit gagne ce pli et le preneur ne peut plus le surcouper : sauvez-le maintenant (${fmtPts(4.5)} et un oudler pour la défense).`, 35);
+        return reason(this, `Le Petit gagne ce pli et le preneur ne peut plus le surcouper : sauvez-le maintenant (${fmtPts(4.5)} et un oudler pour la défense).`, DEF55_WINS);
       }
       return reason(this, `Ne risquez pas le Petit : ${takerName(ctx)} joue après vous et peut encore surcouper.`, -15);
     }
     if (!ctx.partnerWinning) return null; // lost under the taker: GEN-05
     const w = winningCard(ctx)!;
     if (defenceSure(ctx)) {
-      return reason(this, `${capitalize(partnerName(ctx, w.seat))} gagne ce pli à coup sûr avec ${withArticle(w.card)}, car ${sureWhy(ctx)} : glissez le Petit dessous, il est sauvé pour la défense.`, 40);
+      return reason(this, `${capitalize(partnerName(ctx, w.seat))} gagne ce pli à coup sûr avec ${withArticle(w.card)}, car ${sureWhy(ctx)} : glissez le Petit dessous, il est sauvé pour la défense.`, DEF55_SLIPS);
     }
     return reason(this, `Ne glissez pas le Petit sous ${withArticle(w.card)} : ${takerName(ctx)} joue après vous et pourrait surcouper, le Petit serait alors perdu.`, -20);
   },

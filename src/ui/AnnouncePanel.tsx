@@ -20,6 +20,8 @@ export type AnnouncePanelProps =
       onPoignee: (cards: CardId[] | null) => void;
       onOpenRule: (id: RuleId) => void;
       showIndex: ShowIndex;
+      /** The coach's suggested poignée cards, glowing in the hand. */
+      advised?: ReadonlySet<CardId>;
     }
   | { kind: 'chelem'; onChelem: (announce: boolean) => void; onOpenRule: (id: RuleId) => void };
 
@@ -51,7 +53,7 @@ function ChelemPrompt({ onChelem, onOpenRule }: Extract<AnnouncePanelProps, { ki
   );
 }
 
-function PoigneePrompt({ hand, onPoignee, onOpenRule, showIndex }: Extract<AnnouncePanelProps, { kind: 'poignee' }>) {
+function PoigneePrompt({ hand, onPoignee, onOpenRule, showIndex, advised }: Extract<AnnouncePanelProps, { kind: 'poignee' }>) {
   const sizes = availablePoignees(hand);
   const [size, setSize] = useState<PoigneeSize>(sizes[0]);
   const [selected, setSelected] = useState<ReadonlySet<CardId>>(() => new Set(defaultPoigneeSelection(hand, sizes[0])));
@@ -105,7 +107,7 @@ function PoigneePrompt({ hand, onPoignee, onOpenRule, showIndex }: Extract<Annou
           </button>
         </div>
       </div>
-      <Hand cards={hand} forbidden={forbidden} selected={selected} onToggle={toggle} onOpenRule={onOpenRule} showIndex={showIndex} />
+      <Hand cards={hand} forbidden={forbidden} selected={selected} onToggle={toggle} advised={advised} onOpenRule={onOpenRule} showIndex={showIndex} />
     </div>
   );
 }

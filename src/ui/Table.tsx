@@ -195,6 +195,7 @@ export function Table(props: TableProps) {
         onPoignee={(cards) => onAct({ type: 'poignee', seat: 0, cards })}
         onOpenRule={onOpenRule}
         showIndex={showIndex}
+        advised={advised}
       />
     );
   } else if (mine && s.phase === 'play') {

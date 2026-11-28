@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { humanAct, isHumanTurn, nextDeal, stepComputer } from '../../src/app/controller';
 import { type Match, newMatch } from '../../src/app/match';
 import { advise, explainMove } from '../../src/coach/coach';
+import { fromHeuristic } from '../../src/coach/explain';
+import { DEF47_ALSO, DEF47_CHARGE, DEF47_CHARGE_POIGNEE, DEF55_SLIPS, DEF55_WINS } from '../../src/strategy/heuristics/defense';
+import { GEN05_LAST_WINS, GEN05_SURE_TRUMP } from '../../src/strategy/heuristics/general';
+import { buildPlayCtx } from '../../src/strategy/heuristics/index';
+import type { Reason } from '../../src/strategy/types';
 import { type CardId, isTrump, rankOf, suitOf } from '../../src/engine/cards';
-import { type GameState, apply, legalActions, newDeal, pendingActor } from '../../src/engine/game';
+import { type Action, type GameState, apply, legalActions, newDeal, pendingActor } from '../../src/engine/game';
 import { infer } from '../../src/knowledge/inference';
 import { type InfoSet, infoSet } from '../../src/knowledge/infoset';
 import { bidAdvice } from '../../src/strategy/bidding';
@@ -29,6 +34,17 @@ function bidInfo(hand: CardId[]): InfoSet {
   return {
     seat: 0, dealer: 3, hand, contract: null, taker: null, bids: [], chienSeen: [], myEcart: [], shownEcartTrumps: [],
     poignees: [], chelemAnnounced: false, tricks: [], phase: 'bidding',
+  };
+}
+
+/** Declining a chelem or a poignée is explained by the reasons against declaring. */
+const declines = (a: Action) => (a.type === 'chelem' && !a.announce) || (a.type === 'poignee' && a.cards === null);
+
+function playInfo(o: { seat: number; taker: number; contract: InfoSet['contract']; hand: CardId[]; myEcart?: CardId[]; tricks?: InfoSet['tricks'] }): InfoSet {
+  return {
+    seat: o.seat, dealer: 3, hand: o.hand, contract: o.contract, taker: o.taker, bids: [{ seat: o.taker, bid: o.contract! }],
+    chienSeen: [], myEcart: o.myEcart ?? [], shownEcartTrumps: [], poignees: [], chelemAnnounced: false,
+    tricks: o.tricks ?? [{ leader: 0, cards: [], winner: null }], phase: 'play',
   };
 }
 
@@ -90,10 +106,52 @@ describe('advise', () => {
     expect(advise(infoSet(s, 0)).tracking.join('\n')).toMatch(new RegExp(`${name} n'a plus d`));
   });
 
-  it('on a Garde Sans the trump count is a maximum (the chien was never seen)', () => {
+  it('on a Garde Sans the trump count is a maximum and the big trumps named are only "peut-être" out', () => {
     const s = humanPlayState((st) => st.contract === 'garde_sans' || st.contract === 'garde_contre');
     const line = trumpLine(advise(infoSet(s, 0)).tracking)!;
     expect(line).toMatch(/au plus \d+\b.*\(d'autres sont peut-être au chien\)/);
+    // A Garde Sans defender without the 18: the 18 may well be in the unseen chien.
+    const gs = playInfo({ seat: 2, taker: 1, contract: 'garde_sans', hand: ['T05', 'S01', 'S02'] });
+    const gsLine = trumpLine(advise(gs).tracking)!;
+    expect(gsLine).toMatch(/^Atouts restants chez les autres : au plus \d+, dont peut-être le 21, le 20, le 19, le 18 et le Petit \(d'autres sont peut-être au chien\)$/);
+    expect(advise(gs).tracking.find((l) => l.startsWith('Points'))).toMatch(/preneur 0 \+ le chien, défense 0 ;/);
+  });
+
+  it('points line: the taker sees his écart points, a Garde Contre chien counts for the defence', () => {
+    const tk = playInfo({ seat: 0, taker: 0, contract: 'garde', hand: ['T05'], myEcart: ['S13', 'S02', 'H03', 'H04', 'D05', 'D06'] });
+    expect(advise(tk).tracking.find((l) => l.startsWith('Points'))).toMatch(/^Points dans les plis : preneur 0 \+ écart 6, défense 0 ; vous visez environ 56/);
+    const def = playInfo({ seat: 2, taker: 1, contract: 'garde', hand: ['T05'] });
+    expect(advise(def).tracking.find((l) => l.startsWith('Points'))).toMatch(/preneur 0 \+ son écart, défense 0 ; le preneur vise/);
+    const gc = playInfo({ seat: 2, taker: 1, contract: 'garde_contre', hand: ['T05'] });
+    expect(advise(gc).tracking.find((l) => l.startsWith('Points'))).toMatch(/preneur 0, défense 0 \+ le chien ;/);
+  });
+
+  it('void line: "Vous n\'avez plus" when another seat is coached', () => {
+    const info = playInfo({
+      seat: 1, taker: 1, contract: 'garde', hand: ['T05'],
+      tricks: [{ leader: 2, cards: [{ seat: 2, card: 'S05' }, { seat: 3, card: 'S06' }, { seat: 0, card: 'T03' }, { seat: 1, card: 'S07' }], winner: 0 }, { leader: 0, cards: [], winner: null }],
+    });
+    expect(advise(info).tracking).toContain("Vous n'avez plus de Pique.");
+  });
+
+  it('"Pourquoi" only holds reasons for the recommendation (or a neutral true line)', () => {
+    let neutral = 0;
+    for (let seed = 1; seed < 25; seed++) {
+      let s = newDeal(seed, 3);
+      while (pendingActor(s) !== null) {
+        const seat = pendingActor(s) as number;
+        if (seat === 0) {
+          const a = advise(infoSet(s, 0));
+          if (!declines(a.recommended)) {
+            for (const r of a.why) expect(r.weight > 0 || (r.id === 'NEUTRE' && r.weight === 0)).toBe(true);
+          }
+          if (a.why.some((r) => r.id === 'NEUTRE')) neutral++;
+          if (s.phase === 'play' && legalActions(s).length === 1) expect(a.why.map((r) => r.text)).toEqual(['Seule carte jouable.']);
+        }
+        s = apply(s, decide(infoSet(s, seat)).action);
+      }
+    }
+    expect(neutral).toBeGreaterThan(0);
   });
 });
 
@@ -137,6 +195,35 @@ describe('explainMove', () => {
       checked++;
     }
     expect(checked).toBe(3);
+  });
+
+  it('reads no hidden hand: identical output after rotating all three hidden hands (the explained seats\' trumps move too)', () => {
+    let checked = 0;
+    for (let seed = 1; seed < 20 && checked < 3; seed++) {
+      const s = playUntil(seed, 3, (st) => st.phase === 'play' && st.tricks.length >= 6);
+      if (s.phase !== 'play') continue;
+      const rot: GameState = { ...s, hands: [s.hands[0], s.hands[2], s.hands[3], s.hands[1]] };
+      expect(rot.hands[1].filter(isTrump)).not.toEqual(s.hands[1].filter(isTrump));
+      expect(infoSet(rot, 0)).toEqual(infoSet(s, 0));
+      for (const { trick, seat } of everyPlayed(s)) expect(explainMove(rot, trick, seat)).toEqual(explainMove(s, trick, seat));
+      checked++;
+    }
+    expect(checked).toBe(3);
+  });
+
+  it('the Excuse on the last trick is not called "before the last trick"', () => {
+    const s = playUntil(2, 3, () => false);
+    // Move the Excuse to Est's slot of the last trick (swapping it with the card there): only the trick record matters.
+    const at = s.tricks.flatMap((t, i) => t.cards.map((p, j) => ({ i, j, p }))).find((x) => x.p.card === 'EX')!;
+    const j17 = s.tricks[17].cards.findIndex((p) => p.seat === 1);
+    const other = s.tricks[17].cards[j17].card;
+    const tricks = s.tricks.map((t, i) => ({
+      ...t,
+      cards: t.cards.map((p, j) => (i === 17 && j === j17 ? { ...p, card: 'EX' } : i === at.i && j === at.j ? { ...p, card: other } : p)),
+    }));
+    const e = explainMove({ ...s, tricks }, 17, 1);
+    expect(e.text).not.toMatch(/avant le dernier pli/);
+    expect(e.text).toMatch(/^Est n'avait plus que l'Excuse : jouée au dernier pli/);
   });
 
   it('names the seat and the card; uses "probablement" for inferred intentions; 1–2 reasons', () => {
@@ -190,8 +277,41 @@ describe('decision log', () => {
       expect(rec.humanAction).toEqual(own);
       expect(rec.coachAction).toEqual(a.recommended);
       expect(rec.coachReasons).toEqual(a.why);
+      if (!declines(a.recommended)) expect(rec.coachReasons.every((r) => r.weight > 0 || r.id === 'NEUTRE')).toBe(true);
       n++;
     }
     expect(n).toBeGreaterThan(5);
+  });
+});
+
+describe('explainMove: each whitelisted heuristic branch has its sentence', () => {
+  // Nord (2) defends against Est (1); you (0) led the Roi de Cœur, Est followed.
+  const info = playInfo({
+    seat: 2, taker: 1, contract: 'garde', hand: ['H13'],
+    tricks: [{ leader: 0, cards: [{ seat: 0, card: 'H14' }, { seat: 1, card: 'H02' }], winner: null }],
+  });
+  const ctx = buildPlayCtx(info);
+  const r = (id: string, weight: number): Reason => ({ id, text: '', weight, confidence: 'sourced' });
+  const cases: [string, number, CardId, RegExp][] = [
+    ['DEF-47', DEF47_CHARGE, 'H13', /^Nord a probablement chargé la Dame de Cœur \(3,5 points\) parce que vous étiez sûr de remporter le pli\.$/],
+    ['DEF-47', DEF47_CHARGE_POIGNEE, 'H13', /^Nord a probablement chargé la Dame de Cœur/],
+    ['DEF-55', DEF55_WINS, 'T01', /^Nord a probablement joué le Petit maintenant parce que le preneur ne pouvait plus surcouper/],
+    ['DEF-55', DEF55_SLIPS, 'T01', /^Nord a probablement glissé le Petit sous l'atout de vous, sûr de gagner/],
+    ['TKR-14', 40, 'T01', /^Nord a probablement coupé avec le Petit parce qu'aucun adversaire après lui ne pouvait surcouper/],
+    ['DEF-23', 12, 'S02', /^Nord joue probablement dans la coupe du preneur : il n'a plus de Pique et devrait couper s'il lui reste de l'atout/],
+    ['DEF-05', 8, 'S02', /^Nord rejoue probablement Pique, la couleur qu'un partenaire a ouverte avec le Roi\.$/],
+    ['GEN-02', 12, 'S10', /^Nord joue le 10 de Pique, maître à Pique, quand le preneur n'a plus d'atout : un pli sûr\.$/],
+    ['GEN-05', GEN05_LAST_WINS, 'H13', /^Nord joue en dernier et prend le pli avec la Dame de Cœur\.$/],
+    ['GEN-05', GEN05_SURE_TRUMP, 'T15', /^Nord prend probablement avec le 15 d'atout parce qu'aucun adversaire après lui ne peut surcouper\.$/],
+    ['DEF-70', 6, 'EX', /^Nord place probablement l'Excuse sur un pli que le preneur est en train de gagner/],
+  ];
+  for (const [id, weight, card, re] of cases) {
+    it(`${id} (${weight})`, () => expect(fromHeuristic(r(id, weight), ctx, 'Nord', card)?.text).toMatch(re));
+  }
+  it('other branches are not explained', () => {
+    expect(fromHeuristic(r('DEF-47', DEF47_ALSO), ctx, 'Nord', 'H13')).toBeNull();
+    expect(fromHeuristic(r('GEN-05', 3), ctx, 'Nord', 'H13')).toBeNull();
+    expect(fromHeuristic(r('DEF-55', -20), ctx, 'Nord', 'T01')).toBeNull();
+    expect(fromHeuristic(r('MIS-10', 5), ctx, 'Nord', 'H13')).toBeNull();
   });
 });

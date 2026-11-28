@@ -55,6 +55,10 @@ const GEN_02: Heuristic = {
   },
 };
 
+/** GEN-05 branch weights (the coach's move explanations recognise the branch by them). */
+export const GEN05_LAST_WINS = 20;
+export const GEN05_SURE_TRUMP = 10;
+
 /** GEN-05: position in the trick — last player wins as cheaply as possible; a lost trick costs the least valuable card. */
 const GEN_05: Heuristic = {
   id: 'GEN-05', role: 'any', phase: 'follow', confidence: 'own',
@@ -73,14 +77,14 @@ const GEN_05: Heuristic = {
       const winners = contenders.filter((c) => winsNow(ctx, c)).sort((a, b) => rankOf(a) - rankOf(b));
       if (ctx.seatPosition === 3) {
         if (winners[0] === card) {
-          return reason(this, `Dernier à jouer : ${withArticle(card)} est la plus petite carte qui gagne le pli, inutile de mettre plus haut.`, 20);
+          return reason(this, `Dernier à jouer : ${withArticle(card)} est la plus petite carte qui gagne le pli, inutile de mettre plus haut.`, GEN05_LAST_WINS);
         }
         return reason(this, `${capitalize(withArticle(card))} gagne aussi, mais ${withArticle(winners[0])} suffit : vous jouez en dernier.`, 5);
       }
       if (isTrump(card)) {
         const sure = winners.filter((c) => isTrump(c) && winRisk(ctx, c).kind === 'sure');
         if (sure[0] === card) {
-          return reason(this, `${capitalize(withArticle(card))} est le plus petit atout qui gagne sans pouvoir être surcoupé par ceux qui jouent après vous.`, 10);
+          return reason(this, `${capitalize(withArticle(card))} est le plus petit atout qui gagne sans pouvoir être surcoupé par ceux qui jouent après vous.`, GEN05_SURE_TRUMP);
         }
       }
       return null;

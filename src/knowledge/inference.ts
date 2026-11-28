@@ -29,7 +29,7 @@ export interface Inferences {
 const LAST_TRICK = 17;
 
 /** Mirrors the engine: chelem announced, or the taker plays the Excuse last having won tricks 1-17. */
-function chelemInProgress(info: InfoSet, lastCards: { seat: number; card: CardId }[]): boolean {
+export function chelemInProgress(info: InfoSet, lastCards: { seat: number; card: CardId }[]): boolean {
   if (info.chelemAnnounced) return true;
   const taker = info.taker;
   if (taker === null || !lastCards.some((p) => p.card === 'EX' && p.seat === taker)) return false;
