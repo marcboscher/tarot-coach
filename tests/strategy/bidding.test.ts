@@ -125,6 +125,50 @@ describe('bidAdvice', () => {
     expect(row(after, 'garde').verdict).toBe('limite');
   });
 
+  it('a strong hand still overcalls an earlier bid (BID-13 only on a borderline count)', () => {
+    expect(['garde_sans', 'garde_contre']).toContain(bidAdvice(info(STRONG, ['passe', 'garde'])).recommended);
+    expect(bidAdvice(info(STRONG, ['prise'])).recommended).toBe('garde_contre');
+  });
+
+  it('follows the BID-01 bands: a 56–59 hand is advised Garde', () => {
+    // 58 points: 21 + Excuse, 6 trumps, Roi-Dame ♠ (6 Piques), Roi-Dame ♥.
+    const hand = ['T21', 'T15', 'T12', 'T09', 'T05', 'T02', 'EX', 'S14', 'S13', 'S10', 'S07', 'S06', 'S04', 'H14', 'H13', 'H03', 'D02', 'C03'];
+    const a = bidAdvice(info(hand));
+    expect(row(a, 'garde').score).toBe(58);
+    expect(row(a, 'garde').verdict).toBe('limite');
+    expect(a.recommended).toBe('garde');
+  });
+
+  it('never recommends a bid below its threshold', () => {
+    for (const h of [STRONG, WEAK, PRISE, PETIT4]) {
+      const a = bidAdvice(info(h));
+      const r = a.options.find((o) => o.bid === a.recommended)!;
+      if (a.recommended !== 'passe') expect(r.score).toBeGreaterThanOrEqual(r.threshold);
+    }
+  });
+
+  it('Sans/Contre rows use the safe-Petit argument (BID-11), not the chien one (MIS-02)', () => {
+    const a = bidAdvice(info(PETIT4));
+    for (const b of ['garde_sans', 'garde_contre'] as const) {
+      const ids = row(a, b).reasons.map((r) => r.id);
+      expect(ids).toContain('BID-11');
+      expect(ids).not.toContain('MIS-02');
+    }
+  });
+
+  it('French wording: agreement and no impossible claims', () => {
+    const all = (h: CardId[]) => bidAdvice(info(h)).options.flatMap((o) => o.reasons.map((r) => r.text)).join(' | ');
+    const weak = all(WEAK);
+    expect(weak).toMatch(/Sans bout/);
+    expect(weak).toMatch(/aucun gros/);
+    expect(weak).not.toMatch(/0 bout|dont 0 gros/);
+    // 5 big trumps but no Petit: never mention protecting it.
+    const noPetit = all(['T21', 'T20', 'T19', 'T18', 'T17', 'T10', 'T07', 'EX', 'H14', 'H13', 'H10', 'H09', 'H08', 'S14', 'S02', 'D02', 'D03', 'C02']);
+    expect(noPetit).not.toMatch(/Petit/);
+    expect(all(STRONG)).not.toMatch(/[01],\d atouts/);
+    expect(row(bidAdvice(info(STRONG)), 'garde_sans').vsPrevious).toMatch(/^Pas d'écart/);
+  });
+
   it('reasons are French sentences about this hand', () => {
     const a = bidAdvice(info(STRONG));
     const texts = row(a, 'garde').reasons.map((r) => r.text).join(' ');

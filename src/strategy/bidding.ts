@@ -46,12 +46,19 @@ const CHIEN: Record<Contract, string> = {
 const VS_PREVIOUS: Record<Contract, string> = {
   prise: 'Au lieu de passer, vous jouez seul contre trois pour au moins 25 points par défenseur, et vous profitez du chien.',
   garde: 'Mêmes conditions de gain que la Prise, mais tout compte double : plus de gain si vous réussissez, plus de perte si vous chutez.',
-  garde_sans: "Plus d'écart : les points du chien comptent pour vous, mais vos 18 cartes doivent tenir seules, pour un enjeu doublé (×4).",
+  garde_sans: "Pas d'écart : les points du chien comptent pour vous, mais vos 18 cartes doivent tenir seules, pour un enjeu doublé (×4).",
   garde_contre: "Le chien passe à la défense : il faut faire vos points sans lui, pour l'enjeu le plus lourd (×6).",
 };
 
 const fr = (n: number): string => n.toFixed(1).replace('.', ',');
 const pl = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' : ''}`;
+/** Decimal count with French agreement: singular below 2 ("1,5 atout"). */
+const frCount = (n: number, word: string): string => `${fr(n)} ${word}${n >= 2 ? 's' : ''}`;
+/** "7 atouts dont 3 gros (16–21)", "5 atouts, aucun gros (16–21)", "aucun atout". */
+function trumpsPhrase(n: number, big: number): string {
+  if (n === 0) return 'aucun atout';
+  return big > 0 ? `${pl(n, 'atout')} dont ${big} gros (16–21)` : `${pl(n, 'atout')}, aucun gros (16–21)`;
+}
 
 function lower(v: Verdict): Verdict {
   return v === 'recommandé' ? 'limite' : v === 'limite' ? 'déconseillé' : v;
@@ -121,26 +128,28 @@ export function bidAdvice(info: InfoSet): BidAdvice {
     add('BID-01', `Votre main vaut ${score} points${shapeNote} pour un seuil de ${threshold} : ${conclusion}.`, score - threshold, 'sourced', 'regle.contrats');
 
     // BID-03: trump height over count.
-    const height = f.bigTrumps >= 4 ? 'des atouts hauts qui gagnent des plis et protègent le Petit'
+    const height = f.bigTrumps >= 4 ? `des atouts hauts qui gagnent des plis${f.hasPetit ? ' et protègent le Petit' : ''}`
       : f.bigTrumps <= 1 && f.nTrumps >= 6 ? 'la hauteur compte plus que le nombre, et des petits atouts se font surcouper'
       : 'la hauteur des atouts compte plus que leur nombre';
-    add('BID-03', `Vous avez ${pl(f.nTrumps, 'atout')} dont ${f.bigTrumps} gros (16–21) : ${height}.`, 0);
+    add('BID-03', `Vous avez ${trumpsPhrase(f.nTrumps, f.bigTrumps)} : ${height}.`, 0);
 
     // Qualitative overrides: each lowers the verdict one step.
     const weakPetit = f.hasPetit && f.nTrumps <= 4;
     if (weakPetit) {
       downgrade('BID-05', `Votre Petit n'est accompagné que de ${f.nTrumps - 1} autre${f.nTrumps > 2 ? 's' : ''} atout${f.nTrumps > 2 ? 's' : ''} : il sera chassé, ne compte pas et devient un risque.`, 'sourced', 'regle.petit-au-bout');
-      if (c !== 'prise') downgrade('MIS-02', `Une Garde ou plus avec un Petit si peu gardé est une erreur classique : le chien ne contient en moyenne que ${fr(f.chienTrumps)} atouts.`, 'sourced', 'regle.petit-au-bout');
+      if (c === 'garde') downgrade('MIS-02', `Garder avec un Petit si peu gardé en comptant sur le chien est une erreur classique : il ne contient en moyenne que ${frCount(f.chienTrumps, 'atout')}.`, 'sourced', 'regle.petit-au-bout');
     }
     if (f.oudlers === 3 && !weakPetit && (f.nTrumps < 7 || f.bigTrumps < 2)) {
-      downgrade('BID-06', `Vous avez les trois bouts mais seulement ${pl(f.nTrumps, 'atout')} dont ${f.bigTrumps} gros : comptez sur la perte du Petit, et l'objectif passerait de 36 à 41 points.`, 'sourced', 'regle.points');
+      downgrade('BID-06', `Vous avez les trois bouts mais seulement ${trumpsPhrase(f.nTrumps, f.bigTrumps)} : comptez sur la perte du Petit, et l'objectif passerait de 36 à 41 points.`, 'sourced', 'regle.points');
     }
     const needed = CONTROLS_NEEDED[f.oudlers];
     if (f.controls < needed) {
-      downgrade('BID-07', `Avec ${pl(f.oudlers, 'bout')}, il faut tenir ${needed} couleurs (Roi ou coupe) ; vous n'en tenez que ${f.controls}.`, 'sourced', 'regle.points');
+      downgrade('BID-07', `${f.oudlers === 0 ? 'Sans bout' : `Avec ${pl(f.oudlers, 'bout')}`}, il faut tenir ${needed} couleurs (Roi ou coupe) ; vous n'en tenez que ${f.controls}.`, 'sourced', 'regle.points');
     }
-    if (shaped && f.voids.length > 0 && f.hasPetit && f.nTrumps < 8) {
-      downgrade('BID-11', `Une coupe ne suffit pas pour une ${label} : avec ${pl(f.nTrumps, 'atout')}, votre Petit n'est pas à l'abri, et sa perte serait multipliée par ${mult}.`, 'sourced', 'regle.petit-au-bout');
+    // BID-11: Sans/Contre need a safe Petit (sans chien ni écart pour le protéger).
+    if (shaped && f.hasPetit && (weakPetit || (f.voids.length > 0 && f.nTrumps < 8))) {
+      const why = weakPetit ? `Pour une ${label}, il faut un Petit à l'abri` : `Une coupe ne suffit pas pour une ${label}`;
+      downgrade('BID-11', `${why} : avec ${pl(f.nTrumps, 'atout')}, votre Petit risque de tomber, et sa perte serait multipliée par ${mult}.`, 'sourced', 'regle.petit-au-bout');
     }
     if (priorBids.length > 0) {
       downgrade('BID-16', 'Un joueur a déjà annoncé : les atouts et les bouts sont chez lui, votre main vaut moins que son compte.', 'own', 'regle.encheres');
@@ -149,8 +158,8 @@ export function bidAdvice(info: InfoSet): BidAdvice {
     if (base === 'limite' && f.longSuits.length === 0) {
       downgrade('BID-04', "Aucune couleur de 5 cartes : sans longue pour faire tomber les atouts adverses, mieux vaut s'abstenir sur une main limite.");
     }
-    // BID-13: never a Sans or Contre on hope, whatever made it borderline.
-    if (shaped && row.verdict === 'limite') {
+    // BID-13: never a Sans or Contre on hope; only when the count itself is borderline (not after other downgrades).
+    if (shaped && base === 'limite') {
       downgrade('BID-13', `Entre deux niveaux, choisissez le plus bas : on ne fait pas une ${label} sur un espoir.`);
     }
 
@@ -162,7 +171,7 @@ export function bidAdvice(info: InfoSet): BidAdvice {
       }
     }
     if (!shaped) {
-      add('BID-08', `Le chien apportera en moyenne ${fr(f.chienTrumps)} atouts et ${fr(f.chienPoints)} points : ne comptez pas sur un chien miracle.`, 0, 'own', 'regle.chien');
+      add('BID-08', `Le chien apportera en moyenne ${frCount(f.chienTrumps, 'atout')} et ${frCount(f.chienPoints, 'point')} : ne comptez pas sur un chien miracle.`, 0, 'own', 'regle.chien');
       if (f.nTrumps < 6 && f.kings.length >= 2) {
         add('BID-14', `Peu d'atouts mais ${pl(f.kings.length, 'Roi')} : seules vos entrées (Rois, Roi-Dame) comptent vraiment.`, 0);
       }
@@ -171,22 +180,22 @@ export function bidAdvice(info: InfoSet): BidAdvice {
       add('BID-15', `${f.nTrumps} atouts et une longue à ${longName} : c'est le moteur classique d'une Garde.`, 1);
     }
     if (c === 'garde_sans') {
-      add('BID-09', `Pas d'écart en Garde Sans : vos 18 cartes doivent gagner seules, mais les ${fr(f.chienPoints)} points moyens du chien comptent pour vous.`, 0, 'sourced', 'regle.chien');
+      add('BID-09', `Pas d'écart en Garde Sans : vos 18 cartes doivent gagner seules, mais les ${frCount(f.chienPoints, 'point')} moyens du chien comptent pour vous.`, 0, 'sourced', 'regle.chien');
       const garde = baseVerdict(hp.total, BID_THRESHOLDS.garde);
       if (garde !== 'déconseillé' && base !== 'déconseillé') {
         add('BID-12', 'Garde et Garde Sans semblent jouables : la Sans paie double mais sans écart ; une Garde sûre peut rapporter plus qu\'une Sans fragile.', 0, 'own');
       }
     }
     if (c === 'garde_contre') {
-      add('BID-10', `En Garde Contre, les ${fr(f.chienPoints)} points moyens du chien vont à la défense, et une chute coûte ×6.`, 0, 'sourced', 'regle.chien');
+      add('BID-10', `En Garde Contre, les ${frCount(f.chienPoints, 'point')} moyens du chien vont à la défense, et une chute coûte ×6.`, 0, 'sourced', 'regle.chien');
     }
     if (lastAfterPasses && !shaped && row.verdict === 'limite') {
-      add('BID-17', 'Les trois autres ont passé : sur une main limite, prenez plutôt que de laisser redistribuer.', 1, 'own', 'regle.encheres');
+      add('BID-17', 'Les trois autres ont passé : sur une main limite, prendre se défend plutôt que de laisser redistribuer.', 1, 'own', 'regle.encheres');
     }
     return row;
   });
 
-  const recommended = pickRecommended(rows, lastAfterPasses);
+  const recommended = pickRecommended(rows);
   const anyGood = rows.some((r) => r.verdict === 'recommandé');
   const passe: BidOption = {
     bid: 'passe',
@@ -204,13 +213,8 @@ export function bidAdvice(info: InfoSet): BidAdvice {
   return { recommended, options: [passe, ...rows] };
 }
 
-/** Highest 'recommandé' bid; else the highest 'limite' bid that reaches its threshold (BID-17 relaxes this for Prise/Garde after three passes); else passe. */
-function pickRecommended(rows: BidOption[], lastAfterPasses: boolean): Bid {
-  const desc = [...rows].reverse();
-  const good = desc.find((r) => r.verdict === 'recommandé');
-  if (good) return good.bid;
-  const close = desc.find((r) => r.verdict === 'limite' && (r.score >= r.threshold
-    || (lastAfterPasses && (r.bid === 'prise' || r.bid === 'garde') && r.score >= r.threshold - MARGIN)));
-  return close ? close.bid : 'passe';
+/** Highest still-possible bid whose score reaches its threshold and whose final verdict is not 'déconseillé'; else passe (KB BID-01 bands, after overrides). */
+function pickRecommended(rows: BidOption[]): Bid {
+  const best = [...rows].reverse().find((r) => r.verdict !== 'impossible' && r.verdict !== 'déconseillé' && r.score >= r.threshold);
+  return best ? best.bid : 'passe';
 }
-
