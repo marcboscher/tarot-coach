@@ -1,10 +1,11 @@
 import { type CardId, type Suit, isTrump, points, rankOf, suitOf } from '../../engine/cards';
 import { MULT } from '../../engine/scoring';
 import { capitalize, cardList, frList, withArticle } from '../fr';
+import { GENERAL_HEURISTICS } from './general';
 import type { Heuristic, PlayCtx } from './index';
 import {
   type OppTrumps, SUIT_NAMES, chelemInProgress, fmtPts, isMaster, longSuit, masterTrumps, myTrumps, oppTrumps,
-  oppTrumpsText, plural, reason, seatLabel, sideLosers, sideSuits, trickPoints, uncontrolledSuits, winRisk, winsNow,
+  oppTrumpsText, opponents, plural, reason, seatLabel, sideLosers, sideSuits, trickPoints, uncontrolledSuits, winRisk, winsNow,
 } from './util';
 
 // Taker card-play heuristics (KB §3.2 TKR-xx, §7 MIS-06).
@@ -74,6 +75,8 @@ function huntingPetit(ctx: PlayCtx): boolean {
   return !ctx.info.hand.includes('T01') && ctx.inf.oudlersOut.includes('T01') && masterTrumps(ctx).length >= 3 && !myPoignee(ctx);
 }
 
+const GEN_01 = GENERAL_HEURISTICS.find((h) => h.id === 'GEN-01')!;
+
 function suitNames(suits: Suit[]): string {
   return frList(suits.map((s) => SUIT_NAMES[s]));
 }
@@ -87,6 +90,8 @@ const TKR_01: Heuristic = {
   id: 'TKR-01', role: 'taker', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
     if (!isTrump(card) || card === 'T01' || trumpPlan(ctx) !== 'draw') return null;
+    // Which trump to draw with is TKR-04/TKR-06's call: no support for a trump they hold back.
+    if ((TKR_04.score(ctx, card)?.weight ?? 0) < 0 || (TKR_06.score(ctx, card)?.weight ?? 0) < 0) return null;
     const t = oppTrumps(ctx);
     return reason(this, `Main forte : vous avez ${myTrumps(ctx).length} atouts et ${oppTrumpsText(t)}${perDefenderText(t)} ; chacune de vos couleurs est tenue par une carte maîtresse. Tirez atout pour vider la défense.`, 18);
   },
@@ -112,7 +117,7 @@ const TKR_03: Heuristic = {
   score(ctx, card) {
     if (card === 'EX' || isTrump(card) || out(ctx) === 0 || trumpPlan(ctx) === 'draw') return null;
     const suit = longSuit(ctx);
-    if (suit === null || suitOf(card) !== suit) return null;
+    if (suit === null || suitOf(card) !== suit || (GEN_01.score(ctx, card)?.weight ?? 0) < 0) return null;
     const cards = sideSuits(ctx).get(suit)!;
     const master = cards.find((c) => isMaster(ctx, c));
     const lowest = [...cards].sort((a, b) => rankOf(a) - rankOf(b))[0];
@@ -140,11 +145,41 @@ const TKR_04: Heuristic = {
   },
 };
 
-/** TKR-05: never draw trumps with fewer trumps than the defence while side losers remain. */
+/**
+ * The side card to lead while purging `suits` (TKR-05 losers, TKR-07 unheld suits): the lowest card of the shortest
+ * such suit. Not with a long suit to run (TKR-03 then), never a master (an entry, TKR-02), never from a Roi kept
+ * as an entry (TKR-08), and not in a suit where a defender is void (GEN-01: he ruffs, or discards his points).
+ */
+function purgeCard(ctx: PlayCtx, suits: Suit[]): { card: CardId; suit: Suit; len: number } | null {
+  // With 4 cards or fewer the Excuse must be placed first (MIS-05).
+  if (longSuit(ctx) !== null || (ctx.info.hand.includes('EX') && ctx.info.hand.length <= 4)) return null;
+  const opts = suits
+    .map((s) => ({ suit: s, cards: sideSuits(ctx).get(s) ?? [] }))
+    .filter(({ suit, cards }) => cards.length > 0 && !(cards.length <= 2 && cards.some((c) => rankOf(c) === 14))
+      && !opponents(ctx).some((o) => ctx.inf.voids[o]?.has(suit)))
+    .map(({ suit, cards }) => ({ suit, len: cards.length, card: [...cards].sort((a, b) => rankOf(a) - rankOf(b))[0] }))
+    .filter((o) => !isMaster(ctx, o.card))
+    .sort((a, b) => a.len - b.len || points(a.card) - points(b.card));
+  return opts[0] ?? null;
+}
+
+function purgeText(o: { card: CardId; suit: Suit; len: number }): string {
+  return o.len === 1
+    ? `jouez ${withArticle(o.card)}, votre seule carte à ${SUIT_NAMES[o.suit]}`
+    : `jouez ${withArticle(o.card)}, la plus petite de votre couleur la plus courte à purger (${SUIT_NAMES[o.suit]}, ${o.len} cartes)`;
+}
+
+/** TKR-05: never draw trumps with fewer trumps than the defence while side losers remain; purge them first. */
 const TKR_05: Heuristic = {
   id: 'TKR-05', role: 'taker', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (!isTrump(card) || trumpPlan(ctx) !== 'losers') return null;
+    if (trumpPlan(ctx) !== 'losers') return null;
+    if (!isTrump(card)) {
+      const losers = [...new Set(sideLosers(ctx).map((c) => suitOf(c) as Suit))];
+      const o = purgeCard(ctx, losers);
+      if (!o || o.card !== card) return null;
+      return reason(this, `Vous avez ${plural(myTrumps(ctx).length, 'atout')} et ${oppTrumpsText(oppTrumps(ctx))} : pas assez pour tirer atout. Purgez d'abord vos perdantes : ${purgeText(o)}.`, 8);
+    }
     const t = oppTrumps(ctx);
     const losers = sideLosers(ctx);
     return reason(this, `Vous avez ${myTrumps(ctx).length} atouts et ${oppTrumpsText(t)}${perDefenderText(t)} : pas assez pour les épuiser et garder des coupes. Purgez d'abord vos perdantes (${cardList(losers.slice(0, 3))}) avant de tirer atout.`, -20);
@@ -173,12 +208,17 @@ const TKR_06: Heuristic = {
   },
 };
 
-/** TKR-07: don't draw trumps while a side suit is unprotected, even with many trumps. */
+/** TKR-07: don't draw trumps while a side suit is unprotected, even with many trumps; purge it first. */
 const TKR_07: Heuristic = {
   id: 'TKR-07', role: 'taker', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (!isTrump(card) || trumpPlan(ctx) !== 'suits') return null;
+    if (trumpPlan(ctx) !== 'suits') return null;
     const unc = uncontrolledSuits(ctx);
+    if (!isTrump(card)) {
+      const o = purgeCard(ctx, unc);
+      if (!o || o.card !== card) return null;
+      return reason(this, `Vous ne tenez pas ${SUIT_NAMES[o.suit]} : purgez cette couleur avant de tirer atout. ${capitalize(purgeText(o))}.`, 8);
+    }
     return reason(this, `Vous ne tenez pas ${suitNames(unc)} : tirer atout maintenant laisserait la défense se défausser de ses points sans risque. Purgez d'abord ${unc.length > 1 ? 'ces couleurs' : 'cette couleur'}.`, -12);
   },
 };

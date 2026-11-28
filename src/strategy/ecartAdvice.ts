@@ -34,8 +34,8 @@ export function suggestEcart(hand24: CardId[], contract: Contract): { cards: Car
   if (trumpsRequired > 0) {
     const trumps = [...allowed].filter(isTrump).sort((a, b) => rankOf(a) - rankOf(b)).slice(0, trumpsRequired);
     const cards = sortHand([...candidates, ...trumps]);
-    add('ECART', `Vous n'avez que ${candidates.length} carte${candidates.length > 1 ? 's' : ''} hors atouts, Rois et Excuse : il faut écarter ${trumpsRequired} atout${trumpsRequired > 1 ? 's' : ''}. Donnez les plus petits (${names(trumps)}), jamais un bout ; ils seront montrés à tous.`, 0, 'sourced', 'regle.ecart');
-    if (candidates.length > 0) add('ECA-01', `Toutes vos autres cartes écartables partent : ${names(candidates)}.`, 0);
+    add('ECART', `Vous n'avez que ${candidates.length} carte${candidates.length > 1 ? 's' : ''} hors atouts, Rois et Excuse : il faut écarter ${trumpsRequired} atout${trumpsRequired > 1 ? 's' : ''}. Donnez les plus petits (${names(trumps)}), jamais un bout ; ils seront montrés à tous.`, 1, 'sourced', 'regle.ecart');
+    if (candidates.length > 0) add('ECA-01', `Toutes vos autres cartes écartables partent : ${names(candidates)}.`, 1);
     return { cards, reasons };
   }
 
@@ -132,8 +132,8 @@ export function suggestEcart(hand24: CardId[], contract: Contract): { cards: Car
     if (small.length === 0) continue;
     const left = suitCards(s).filter((c) => !chosen.includes(c)).length;
     if (left === 0) add('ECA-02', `Vous écartez ${names(small)} : vous voilà coupé à ${SUIT_NAMES[s]}.`, 1);
-    else if (left <= 2) add('ECA-13', `Vous écartez ${names(small)} : votre ${SUIT_NAMES[s]} devient court, jouez-le tôt pour vous en débarrasser et préparer une coupe.`, 0);
-    else add('ECA-01', `Vous écartez ${names(small)} : ${small.length === 1 ? 'une petite carte' : 'des petites cartes'} à ${SUIT_NAMES[s]} qui ne ${small.length === 1 ? 'ferait' : 'feraient'} pas de pli.`, 0);
+    else if (left <= 2) add('ECA-13', `Vous écartez ${names(small)} : votre ${SUIT_NAMES[s]} devient court, jouez-le tôt pour vous en débarrasser et préparer une coupe.`, 1);
+    else add('ECA-01', `Vous écartez ${names(small)} : ${small.length === 1 ? 'une petite carte' : 'des petites cartes'} à ${SUIT_NAMES[s]} qui ne ${small.length === 1 ? 'ferait' : 'feraient'} pas de pli.`, 1);
   }
   for (const s of SUITS) {
     const dame = `${s}13`;

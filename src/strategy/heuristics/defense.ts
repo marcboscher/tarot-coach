@@ -25,13 +25,17 @@ import {
 // milieu only (D-2), no Petit signal by a big trump (D-3), no low-card positive appel (D-4/DEF-49),
 // Excuse on the first defence trump lead = "stop" (D-5).
 //
+// DEF-10 vs DEF-13 (no §4.8 ruling): DEF-10 names the Dame-Cavalier and Cavalier-Valet doubletons as a weak hand's
+// lead, so that specific case wins over DEF-13's "Dame seconde" / "suit headed by a Dame or Cavalier"; the top
+// honour is led.
+//
 // Lead rules never argue on the same card: the positive lead rules (DEF-05/11/18/23/30) only fire on a
 // card no negative lead rule discourages (`discouraged`), and the trump-lead rules share one verdict.
 //
 // Not encoded (pure plans or no single-card signal): DEF-01/02/03/06 (roles; main forte is a helper),
 // DEF-04/38 (a partner's King lead is used by DEF-05), DEF-10 strong-hand branch (covered by DEF-11), DEF-12 suit leads,
 // DEF-14/15 (only the 21 lead, via DEF-59), the taker's bid (no KB lead rule depends on it; the contract
-// only matters through the chien being seen or not), DEF-17 void part (contradicts DEF-23), DEF-21, DEF-22, DEF-24
+// only matters through the chien being seen or not), DEF-17 void part (contradicts DEF-23), DEF-21, DEF-24
 // (2 pour 1: mentioned by DEF-23), DEF-27 (master trumps get no lead bonus), DEF-29 (= GEN-05 economy),
 // DEF-32/35/36/37 (multi-trick signals), DEF-40, DEF-44/49 (positive appel), DEF-46, DEF-50, DEF-56/MIS-18,
 // DEF-58, DEF-62, DEF-63, DEF-64, DEF-65 (= MIS-13), GEN-04, GEN-12 (= MIS-15), MIS-16.
@@ -278,6 +282,34 @@ const MIS_10: Heuristic = {
   },
 };
 
+/**
+ * GEN-06 (+ GEN-05): a partner wins the trick and there is nothing to charge — stay under him with the least
+ * valuable card (following suit, or the smallest trump on a trump lead). Discards are DEF-45's.
+ */
+const GEN_06: Heuristic = {
+  id: 'GEN-06', role: 'defense', phase: 'follow', confidence: 'sourced',
+  score(ctx, card) {
+    if (!ctx.partnerWinning || card === 'EX' || card === 'T01' || isDiscard(ctx, card)) return null;
+    if (defenceSure(ctx) && chargeCandidates(ctx).length > 0) return null; // DEF-47 charges
+    const cards = ctx.legal.filter((c) => c !== 'EX' && c !== 'T01' && !isDiscard(ctx, c));
+    if (cards.length < 2) return null;
+    const under = cards.filter((c) => !winsNow(ctx, c));
+    // All of them go over the partner: with trumps after the taker has played, MIS-13 decides.
+    if (under.length === 0 && isTrump(cards[0]) && takerPlayed(ctx)) return null;
+    const low = [...(under.length > 0 ? under : cards)].sort((a, b) => points(a) - points(b) || rankOf(a) - rankOf(b))[0];
+    if (card !== low || points(card) >= 1.5) return null;
+    const w = winningCard(ctx)!;
+    const what = isTrump(card) ? `votre plus petit atout, ${withArticle(card)}` : `votre plus petite carte, ${withArticle(card)}`;
+    if (under.length === 0) {
+      return reason(this, `Toutes vos cartes passent au-dessus ${deCard(w.card)} de ${partnerName(ctx, w.seat)}${takerPlayed(ctx) ? '' : ` et ${takerName(ctx)} joue après vous`} : montez au plus juste avec ${isTrump(card) ? `votre plus petit atout, ${withArticle(card)}` : `la plus petite, ${withArticle(card)}`}.`, 3);
+    }
+    if (defenceSure(ctx)) {
+      return reason(this, `${capitalize(partnerName(ctx, w.seat))} gagne ce pli avec ${withArticle(w.card)} et vous n'avez aucun honneur à y charger : jouez ${what}, et gardez les autres pour la suite.`, 3);
+    }
+    return reason(this, `${capitalize(partnerName(ctx, w.seat))} mène avec ${withArticle(w.card)} et ${takerName(ctx)} joue après vous : ne mettez rien de valeur dans ce pli, jouez ${what}.`, 3);
+  },
+};
+
 /** DEF-20 / MIS-17: don't play your Roi on the taker's lead in his suit unless you hold Roi-Dame. */
 const DEF_20: Heuristic = {
   id: 'DEF-20', role: 'defense', phase: 'follow', confidence: 'sourced',
@@ -331,11 +363,26 @@ const MIS_13: Heuristic = {
     const led = ledSuit(ctx.trick);
     // A partner winning a side-suit trick (on a defence trump lead, DEF-25/26 decide). With the taker still to
     // play after a partner's side card, DEF-28 decides.
-    if (!ctx.partnerWinning || !w || !isTrump(card) || led === null || led === 'T') return null;
-    if (!isTrump(w.card) && !takerPlayed(ctx)) return null;
+    if (!ctx.partnerWinning || !w || !isTrump(card) || led === null) return null;
     const trumps = ctx.legal.filter((c) => c !== 'EX');
     if (trumps.length < 2 || !trumps.every((c) => isTrump(c) && winsNow(ctx, c))) return null;
     const asc = [...trumps].sort((a, b) => rankOf(a) - rankOf(b));
+    if (led === 'T') {
+      // A trump lead: the taker has played and a partner wins; I must still go over him (DEF-25/26 rule the
+      // tricks the taker has not played to yet).
+      if (!takerPlayed(ctx) || card !== asc.find((c) => c !== 'T01')) return null;
+      return reason(this, `Vous devez monter sur ${withArticle(w.card)} de ${partnerName(ctx, w.seat)}, alors que le preneur a déjà joué et que le pli reste à la défense : montez au plus juste avec ${withArticle(card)}.`, 5);
+    }
+    if (!isTrump(w.card) && !takerPlayed(ctx)) {
+      // Forced to ruff a partner's winning side card in front of the taker. Early in the deal DEF-28 decides.
+      if (ctx.trickNo <= EARLY || card === 'T01') return null;
+      const safe = asc.find((c) => c !== 'T01' && winRisk(ctx, c).kind === 'sure');
+      const pick = safe ?? asc.find((c) => c !== 'T01');
+      if (card !== pick) return null;
+      return safe
+        ? reason(this, `Vous n'avez plus de cette couleur : vous devez couper ${withArticle(w.card)} de votre partenaire. ${capitalize(withArticle(card))} est le plus petit atout que ${takerName(ctx)} ne pourra pas surcouper.`, 6)
+        : reason(this, `Vous n'avez plus de cette couleur : vous devez couper ${withArticle(w.card)} de votre partenaire. Coupez avec ${withArticle(card)}, votre plus petit atout : si ${takerName(ctx)} surcoupe, vous perdez le moins possible.`, 4);
+    }
     if (takerPlayed(ctx)) {
       if (card !== asc[0]) return null;
       if (!isTrump(w.card)) {
@@ -421,7 +468,7 @@ const DEF_45: Heuristic = {
     const discarded = partnerDiscards(ctx);
     const suits = [...sideSuits(ctx).entries()]
       .filter(([s, cs]) => s !== led && !discarded.has(s) && !cs.some((c) => rankOf(c) >= 12) && cs.some((c) => points(c) === 0.5));
-    if (suits.length === 0) return null;
+    if (suits.length === 0) return guardDiscard(this, ctx, card, discarded);
     suits.sort(([a, ca], [b, cb]) => Number(takerVoidIn(ctx, b)) - Number(takerVoidIn(ctx, a)) || ca.length - cb.length);
     const [s, cs] = suits[0];
     if (card !== lowest(cs.filter((c) => points(c) === 0.5))) return null;
@@ -433,6 +480,23 @@ const DEF_45: Heuristic = {
     return reason(this, `Défaussez-vous ${deCard(card)} : ${why}.${keepText}`, 5);
   },
 };
+
+/**
+ * DEF-45 when every suit holds an honour to guard: discard a small card from the longest suit, which keeps its
+ * honour guarded longest (not a suit a partner discarded: MIS-12).
+ */
+function guardDiscard(h: Heuristic, ctx: PlayCtx, card: CardId, discarded: Set<Suit>) {
+  const led = ledSuit(ctx.trick);
+  const suits = [...sideSuits(ctx).entries()]
+    .filter(([s, cs]) => s !== led && !discarded.has(s) && cs.length >= 3 && cs.some((c) => points(c) === 0.5))
+    .sort(([, a], [, b]) => b.length - a.length);
+  if (suits.length === 0) return null;
+  const [s, cs] = suits[0];
+  if (card !== lowest(cs.filter((c) => points(c) === 0.5))) return null;
+  const honours = cs.filter((c) => rankOf(c) >= 11);
+  const keep = honours.length > 0 ? `, et ${cardList(honours)} ${honours.length > 1 ? 'restent gardés' : 'reste gardé'}` : '';
+  return reason(h, `Défaussez-vous ${deCard(card)} : avec ${plural(cs.length, 'carte')} à ${SUIT_NAMES[s]}, c'est la couleur où une petite carte manque le moins${keep}.`, 3);
+}
 
 // ---------------------------------------------------------------------------------------------------------
 // Excuse
@@ -560,7 +624,7 @@ function trumpLeadRule(id: string, weights: { avoid: number; lead: number }): He
   };
 }
 
-const DEF_16 = trumpLeadRule('DEF-16', { avoid: -15, lead: 0 });
+const DEF_16_AVOID = trumpLeadRule('DEF-16', { avoid: -15, lead: 0 });
 const DEF_60 = trumpLeadRule('DEF-60', { avoid: -12, lead: 12 });
 const DEF_61 = trumpLeadRule('DEF-61', { avoid: -12, lead: 0 });
 const DEF_12 = trumpLeadRule('DEF-12', { avoid: 0, lead: 8 });
@@ -614,6 +678,9 @@ const DEF_13: Heuristic = {
         ? reason(this, `Votre Roi de ${name} est sec : ne l'entamez pas d'entrée. Gardez-le pour le charger sur un pli que la défense gagne à coup sûr.`, -12)
         : reason(this, `N'entamez pas un singleton (${withArticle(card)}) : cela n'aide pas la défense et ouvre la couleur pour le preneur.`, -12);
     }
+    // KB DEF-10 names the Dame-Cavalier and Cavalier-Valet doubletons as a weak hand's lead; this specific rule
+    // wins over DEF-13's general "Dame seconde" / "couleur menée par la Dame ou le Cavalier" (KB §4.8 has no ruling).
+    if (honourDoubleton(cs) && weakHand(ctx)) return null;
     const K = holds(cs, 14);
     const Q = holds(cs, 13);
     const C = holds(cs, 12);
@@ -710,9 +777,14 @@ function discouraged(ctx: PlayCtx, card: CardId): boolean {
 const DEF_23: Heuristic = {
   id: 'DEF-23', role: 'defense', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (!sideCard(card) || points(card) !== 0.5 || !takerCanTrump(ctx)) return null;
+    if (!sideCard(card)) return null;
     const s = suitOf(card) as Suit;
-    if (!takerVoidIn(ctx, s) || card !== lowest(suitCards(ctx, s)) || discouraged(ctx, card)) return null;
+    if (!takerCanTrump(ctx)) {
+      // No trump left with the taker: a suit he is void in is a sure trick for the defence, and he must discard.
+      if (!takerVoidIn(ctx, s) || card !== lowest(suitCards(ctx, s))) return null;
+      return reason(this, `${capitalize(takerName(ctx))} n'a plus ni ${SUIT_NAMES[s]} ni atout : entamez ${withArticle(card)}, le pli est à la défense et il devra se défausser.`, 15);
+    }
+    if (points(card) !== 0.5 || !takerVoidIn(ctx, s) || card !== lowest(suitCards(ctx, s)) || discouraged(ctx, card)) return null;
     const seat = defSeat(ctx);
     const twoForOne = seat === 'fond' ? '' : ` ${seat === 'devant' ? 'Vos deux partenaires jouent' : 'Votre partenaire au fond joue'} après lui et pourront surcouper (« 2 pour 1 »).`;
     const petit = ctx.info.hand.includes('T01') ? ' Avec le Petit en main, chaque atout qu\'il dépense l\'éloigne de votre Petit.' : '';
@@ -741,8 +813,19 @@ const DEF_11: Heuristic = {
   },
 };
 
-/** The card a weak hand leads from a suit: a 6–10 (FFT: denies Roi and Dame) when it holds neither, else the lowest. */
+/** A doubleton of touching honours below the Roi: Dame-Cavalier or Cavalier-Valet. */
+function honourDoubleton(cs: CardId[]): boolean {
+  if (cs.length !== 2) return false;
+  const [a, b] = cs.map(rankOf).sort((x, y) => y - x);
+  return a <= 13 && b >= 11 && a - b === 1;
+}
+
+/**
+ * The card a weak hand leads from a suit: the top of a touching honour doubleton; a 6–10 (FFT: denies Roi and
+ * Dame) when it holds neither; else the lowest.
+ */
 function weakLeadCard(cs: CardId[]): CardId {
+  if (honourDoubleton(cs)) return [...cs].sort((a, b) => rankOf(b) - rankOf(a))[0];
   const deny = cs.filter((c) => rankOf(c) >= 6 && rankOf(c) <= 10);
   return !holds(cs, 14) && !holds(cs, 13) && deny.length > 0 ? lowest(deny) : lowest(cs);
 }
@@ -768,6 +851,10 @@ const DEF_10: Heuristic = {
     const mine = options.find((o) => o.c === card && o.cs.length === min);
     if (!mine) return null;
     const shortest = Math.min(...[...sideSuits(ctx).values()].map((cs) => cs.length)) === min;
+    if (honourDoubleton(mine.cs)) {
+      const next = mine.cs.find((c) => c !== card)!;
+      return reason(this, `Main faible (${plural(myTrumps(ctx).length, 'atout')}, aucun gros atout, peu d'honneurs) : entamez votre doubleton ${cardList([card, next])} par le haut. ${rankOf(card) === 13 ? `Si le Roi prend votre Dame, votre Cavalier devient maître.` : `Les deux honneurs se suivent : chaque honneur adverse qui tombe dessus rapproche ${withArticle(next)} de la maîtrise.`}`, 6);
+    }
     return reason(this, `Main faible (${plural(myTrumps(ctx).length, 'atout')}, aucun gros atout, peu d'honneurs) : entamez ${shortest ? 'votre couleur la plus courte' : 'une couleur courte'}, ${SUIT_NAMES[mine.s]} (${plural(min, 'carte')}), avec ${withArticle(card)}. Vous ne livrez pas de points et vous cherchez la coupe du preneur.`, 6);
   },
 };
@@ -781,6 +868,42 @@ const DEF_05: Heuristic = {
     const leader = completed(ctx).map((t) => t.cards[0]).find((p) => p && isPartner(ctx, p.seat) && p.card === `${s}14`);
     if (!leader || card !== lowest(suitCards(ctx, s)) || discouraged(ctx, card)) return null;
     return reason(this, `${capitalize(partnerName(ctx, leader.seat))} a entamé le Roi de ${SUIT_NAMES[s]} : il se montre main forte. Suivez son plan, rejouez ${SUIT_NAMES[s]}.`, 8);
+  },
+};
+
+/** DEF-22: rather than open a new suit, return one already opened (not the taker's: DEF-19 and the other lead rules). */
+const DEF_22: Heuristic = {
+  id: 'DEF-22', role: 'defense', phase: 'lead', confidence: 'sourced',
+  score(ctx, card) {
+    if (!sideCard(card) || points(card) >= 1.5 || !takerCanTrump(ctx)) return null;
+    const s = suitOf(card) as Suit;
+    if (unopened(ctx, s) || takerVoidIn(ctx, s) || card !== lowest(suitCards(ctx, s)) || discouraged(ctx, card)) return null;
+    // A weak hand's short-suit lead names its own card (DEF-10, FFT code): one voice per suit.
+    if (suitCards(ctx, s).some((c) => (DEF_10.score(ctx, c)?.weight ?? 0) > 0)) return null;
+    const fresh = [...sideSuits(ctx).keys()].filter((x) => unopened(ctx, x));
+    if (fresh.length === 0) return null;
+    return reason(this, `Rejouez ${SUIT_NAMES[s]}, une couleur déjà ouverte, avec ${withArticle(card)} : ouvrir ${fresh.length > 1 ? 'une nouvelle couleur' : SUIT_NAMES[fresh[0]]} laisserait le preneur y faire ses honneurs intermédiaires.`, 4);
+  },
+};
+
+/**
+ * DEF-16 positive side: a small trump lead when no partner's Petit can be hurt (it has fallen, or I hold the 19,
+ * 20 or 21 behind with at least 5 trumps) and every side lead is discouraged.
+ */
+const DEF_16: Heuristic = {
+  id: 'DEF-16', role: 'defense', phase: 'lead', confidence: 'sourced',
+  score(ctx, card) {
+    const avoid = DEF_16_AVOID.score(ctx, card);
+    if (avoid) return avoid;
+    if (!leadTrumpCandidate(ctx, card) || !takerCanTrump(ctx) || trumpVerdict(ctx) !== null || ctx.info.hand.includes('T01')) return null;
+    const prot = myTrumps(ctx).filter((c) => rankOf(c) >= 19);
+    const safe = !petitOut(ctx) ? 'Le Petit est tombé' : prot.length > 0 && myTrumps(ctx).length >= 5 ? `Avec ${cardList(prot)} derrière, une entame atout ne met pas en danger le Petit d'un partenaire` : null;
+    if (!safe) return null;
+    const side = ctx.info.hand.filter(sideCard);
+    if (side.length === 0 || !side.every((c) => discouraged(ctx, c))) return null;
+    const low = ctx.info.hand.filter((c) => leadTrumpCandidate(ctx, c)).sort((a, b) => rankOf(a) - rankOf(b))[0];
+    if (card !== low) return null;
+    return reason(this, `${safe}, et toutes vos entames à la couleur sont déconseillées ici : entamez un petit atout, ${withArticle(card)}. Chaque tour d'atout use ceux du preneur.`, 4);
   },
 };
 
@@ -814,11 +937,11 @@ const DEF_30: Heuristic = {
 
 export const DEFENSE_HEURISTICS: Heuristic[] = [
   // following
-  DEF_47, MIS_11, MIS_10, DEF_20, DEF_55, MIS_13, DEF_28, DEF_25, DEF_26, DEF_33, DEF_45,
+  DEF_47, MIS_11, MIS_10, GEN_06, DEF_20, DEF_55, MIS_13, DEF_28, DEF_25, DEF_26, DEF_33, DEF_45,
   // Excuse
   DEF_72, DEF_71, DEF_34, DEF_70,
   // trump leads
   DEF_16, DEF_60, DEF_61, DEF_12, DEF_31, DEF_59,
   // suit leads
-  DEF_13, MIS_07, DEF_19, DEF_57, MIS_15, DEF_23, DEF_11, DEF_10, DEF_05, DEF_18, DEF_30,
+  DEF_13, MIS_07, DEF_19, DEF_57, MIS_15, DEF_23, DEF_11, DEF_10, DEF_05, DEF_22, DEF_18, DEF_30,
 ];
