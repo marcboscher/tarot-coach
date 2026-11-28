@@ -33,6 +33,13 @@ describe('store', () => {
     expect(load()).toBeNull();
     data.set(MATCH_KEY, 'null');
     expect(load()).toBeNull();
+    const ok = newMatch(1);
+    data.set(MATCH_KEY, JSON.stringify({ ...ok, seed: 'x' }));
+    expect(load()).toBeNull();
+    data.set(MATCH_KEY, JSON.stringify({ ...ok, redeals: undefined }));
+    expect(load()).toBeNull();
+    data.set(MATCH_KEY, JSON.stringify({ ...ok, current: { ...ok.current, hands: [[], []] } }));
+    expect(load()).toBeNull();
   });
 
   it('survives a storage that throws (Safari private mode)', () => {

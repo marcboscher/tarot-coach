@@ -27,6 +27,8 @@ export function load(): Match | null {
     const m = JSON.parse(raw) as Partial<Match> | null;
     if (!m || typeof m !== 'object' || m.version !== MATCH_VERSION) return null;
     if (!m.current || !Array.isArray(m.snapshots) || !Array.isArray(m.deals) || !Array.isArray(m.totals) || !Array.isArray(m.decisions)) return null;
+    if (typeof m.seed !== 'number' || typeof m.redeals !== 'number') return null;
+    if (!Array.isArray(m.current.hands) || m.current.hands.length !== 4 || !m.current.hands.every(Array.isArray)) return null;
     return m as Match;
   } catch {
     return null;

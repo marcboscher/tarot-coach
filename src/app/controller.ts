@@ -1,4 +1,4 @@
-import { type Action, type GameState, apply, newDeal, pendingActor } from '../engine/game';
+import { type Action, type GameState, IllegalAction, apply, newDeal, pendingActor } from '../engine/game';
 import { makeRng } from '../engine/rng';
 import { infoSet } from '../knowledge/infoset';
 import { decide } from '../strategy/decide';
@@ -6,6 +6,12 @@ import { HUMAN_SEAT, type Match, dealSeed, hashInts } from './match';
 
 export function isHumanTurn(m: Match): boolean {
   return pendingActor(m.current) === HUMAN_SEAT;
+}
+
+/** 'done' / 'redeal' when the deal is over and the UI must call `nextDeal`; null while play continues. */
+export function isDealOver(m: Match): 'done' | 'redeal' | null {
+  const p = m.current.phase;
+  return p === 'done' || p === 'redeal' ? p : null;
 }
 
 /** A computer seat is the pending actor: the UI should call `stepComputer` (after its delay). */
@@ -32,6 +38,7 @@ function computerRng(m: Match, seat: number): () => number {
 
 /** Applies the human's action (IllegalAction propagates), snapshotting the state before it. */
 export function humanAct(m: Match, a: Action): Match {
+  if (a.seat !== HUMAN_SEAT) throw new IllegalAction("Ce n'est pas votre place.");
   const next = apply(m.current, a); // validates before anything is recorded
   return {
     ...m,
@@ -65,7 +72,8 @@ export function undo(m: Match): Match {
 /**
  * Leaves a finished ('done') or cancelled ('redeal') deal. Done: records it, adds its deltas to the
  * totals, deals on with the next dealer. Redeal: new seed, same dealer, nothing recorded.
- * Unchanged in any other phase.
+ * Unchanged in any other phase. The new deal can itself be a petit-sec 'redeal' (see `redealReason`
+ * on the state): callers must loop on `isDealOver` and call `nextDeal` again until it returns null.
  */
 export function nextDeal(m: Match): Match {
   const s = m.current;

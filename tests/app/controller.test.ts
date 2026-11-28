@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { humanAct, isHumanTurn, needsComputer, nextDeal, stepComputer, undo } from '../../src/app/controller';
+import { humanAct, isDealOver, isHumanTurn, needsComputer, nextDeal, stepComputer, undo } from '../../src/app/controller';
 import { type Match, newMatch } from '../../src/app/match';
 import { load, save } from '../../src/app/store';
 import { IllegalAction } from '../../src/engine/game';
@@ -39,24 +39,47 @@ function untilPlay(m: Match): Match {
   return m;
 }
 
-describe('stepComputer / helpers', () => {
-  it('applies exactly one action, only for a computer seat', () => {
-    let m = newMatch(7);
-    while (!needsComputer(m) && !isHumanTurn(m)) m = nextDeal(m);
-    if (isHumanTurn(m)) {
-      expect(stepComputer(m)).toBe(m);
-    } else {
-      const before = m.current.bids.length;
-      expect(stepComputer(m).current.bids.length).toBe(before + 1);
+/** First match (over seeds) whose current state satisfies `ok`, advancing with `adv`. */
+function find(ok: (m: Match) => boolean): Match {
+  for (let seed = 1; seed < 200; seed++) {
+    let m = newMatch(seed);
+    for (let g = 0; g < 400 && !isDealOver(m); g++) {
+      if (ok(m)) return m;
+      m = step(m);
     }
+    if (ok(m)) return m;
+  }
+  throw new Error('condition never reached');
+}
+
+describe('stepComputer / helpers', () => {
+  it('applies exactly one action when a computer seat is pending', () => {
+    const m = find((x) => needsComputer(x) && x.current.phase === 'bidding');
+    const before = m.current.bids.length;
+    expect(stepComputer(m).current.bids.length).toBe(before + 1);
   });
 
-  it('humanAct lets IllegalAction propagate and records nothing', () => {
-    const m = newMatch(7);
-    const bad = { type: 'bid', seat: 0, bid: 'prise' } as const;
-    if (!isHumanTurn(m)) {
-      expect(() => humanAct(m, bad)).toThrow(IllegalAction);
-    }
+  it('does nothing when the human is pending or the deal is over', () => {
+    const h = find(isHumanTurn);
+    expect(stepComputer(h)).toBe(h);
+    const over = runDeal(h);
+    expect(isDealOver(over)).not.toBeNull();
+    expect(stepComputer(over)).toBe(over);
+  });
+
+  it('isDealOver reports done / redeal / null', () => {
+    expect(isDealOver(newMatch(1))).toBe(newMatch(1).current.phase === 'redeal' ? 'redeal' : null);
+    const done = find((x) => x.current.phase === 'play');
+    expect(isDealOver(done)).toBeNull();
+    expect(isDealOver(runDeal(done))).toBe('done');
+  });
+
+  it('humanAct rejects a computer seat and an illegal action, recording nothing', () => {
+    const m = find(isHumanTurn);
+    expect(() => humanAct(m, { type: 'bid', seat: 1, bid: 'prise' })).toThrow(IllegalAction);
+    const c = find((x) => needsComputer(x));
+    expect(() => humanAct(c, { type: 'bid', seat: 0, bid: 'prise' })).toThrow(IllegalAction);
+    expect(() => humanAct(m, { type: 'play', seat: 0, card: 'T21' })).toThrow(IllegalAction);
     expect(m.decisions).toHaveLength(0);
     expect(m.snapshots).toHaveLength(0);
   });
@@ -116,6 +139,32 @@ describe('undo (Review Focus 5)', () => {
     expect(u.decisions[u.decisions.length - 1]).toMatchObject({ humanAction: card, undone: true });
   });
 
+  it('undo during bidding restores the pre-bid state', () => {
+    const before = find((x) => isHumanTurn(x) && x.current.phase === 'bidding');
+    const m = humanAct(before, humanChoice(before));
+    expect(m.current.bids).toHaveLength(before.current.bids.length + 1);
+    const u = undo(m);
+    expect(u.current).toEqual(before.current);
+    expect(u.decisions[0]).toMatchObject({ phase: 'bidding', undone: true });
+  });
+
+  it('undo during the écart restores the 24-card hand and no écart', () => {
+    const before = find((x) => isHumanTurn(x) && x.current.phase === 'ecart');
+    expect(before.current.hands[0]).toHaveLength(24);
+    const m = humanAct(before, humanChoice(before));
+    expect(m.current.ecart).toHaveLength(6);
+    const u = undo(m);
+    expect(u.current).toEqual(before.current);
+    expect(u.current.ecart).toHaveLength(0);
+    expect(u.decisions[u.decisions.length - 1]).toMatchObject({ phase: 'ecart', undone: true });
+  });
+
+  it('undo after nextDeal is a no-op', () => {
+    const m = nextDeal(runDeal(find(isHumanTurn)));
+    expect(m.snapshots).toHaveLength(0);
+    expect(undo(m)).toBe(m);
+  });
+
   it('returns the match unchanged with no snapshot', () => {
     const m = newMatch(3);
     expect(undo(m)).toBe(m);
@@ -140,21 +189,21 @@ function decideIsPoignee(m: Match): boolean {
 
 describe('deals', () => {
   it('redeal keeps the dealer, changes the seed, records nothing', () => {
-    let m = newMatch(1);
-    let found: Match | null = null;
-    for (let seed = 1; seed < 300 && !found; seed++) {
+    let m: Match | null = null;
+    for (let seed = 1; seed < 300 && !m; seed++) {
       let x = newMatch(seed);
-      let guard = 0;
-      while (x.current.phase !== 'redeal' && x.current.phase !== 'done' && guard++ < 400) x = step(x);
-      if (x.current.phase === 'redeal') found = x;
+      for (let g = 0; g < 400 && !isDealOver(x); g++) x = step(x);
+      if (x.current.phase === 'redeal') m = x;
     }
-    m = found as Match;
     expect(m).not.toBeNull();
-    const r = nextDeal(m);
-    expect(r.current.dealer).toBe(m.current.dealer);
-    expect(r.current.seed).not.toBe(m.current.seed);
+    const found = m as Match;
+    expect(found.current.redealReason).toBeDefined();
+    const r = nextDeal(found);
+    expect(r.current.dealer).toBe(found.current.dealer);
+    expect(r.current.seed).not.toBe(found.current.seed);
     expect(r.deals).toHaveLength(0);
     expect(r.snapshots).toHaveLength(0);
+    expect(r.redeals).toBe(found.redeals + 1);
   });
 
   it('totals accumulate, each deal sums to 0, dealer rotates, snapshots cleared', () => {
