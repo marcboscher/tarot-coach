@@ -216,11 +216,33 @@ const forcedRuffPartnerSide = () => buildCtx({
   trick: [{ seat: 1, card: 'S05' }, { seat: 2, card: 'S14' }, { seat: 3, card: 'S08' }],
 });
 
+
+/** Partner 2 (fond) made the defence's first trump lead, partner 3 put the Excuse on it (FFT "stop"); I now lead
+ *  from devant with the 20, 5 trumps and a chien without trumps (a DEF-60 hunt otherwise). */
+const HUNT_HAND: CardId[] = ['T20', 'T15', 'T10', 'T07', 'T03', 'S08', 'S06', 'S11', 'H09', 'H04', 'H11', 'D10', 'D08', 'C07', 'C04', 'C02'];
+const stopSignal = (partner3: CardId = 'EX') => buildCtx({
+  seat: 0, taker: 1, emptyTricks: 1,
+  chienSeen: ['S01', 'S02', 'H05', 'D03', 'C06', 'C09'],
+  completed: [[{ seat: 2, card: 'T05' }, { seat: 3, card: partner3 }, { seat: 0, card: 'T09' }, { seat: 1, card: 'T14' }]],
+  hand: HUNT_HAND,
+});
+
+/** I led the Roi then the Dame de Pique; partner 2 played the 9 then the 3 (FFT high-low doubleton); I lead again. */
+const highLow = (round2: { p2: CardId; taker: CardId } = { p2: 'S03', taker: 'S06' }, round1p2: CardId = 'S09') => buildCtx({
+  seat: 0, taker: 1, emptyTricks: 2,
+  completed: [
+    [{ seat: 0, card: 'S14' }, { seat: 1, card: 'S05' }, { seat: 2, card: round1p2 }, { seat: 3, card: 'S02' }],
+    [{ seat: 0, card: 'S13' }, { seat: 1, card: round2.taker }, { seat: 2, card: round2.p2 }, { seat: 3, card: 'S04' }],
+  ],
+  hand: ['S08', 'S07', 'H06', 'H03', 'D09', 'D05', 'C08', 'C04', 'T05', 'T09', 'T12', 'T15'],
+});
+
 const SITUATIONS: Record<string, () => PlayCtx> = {
   chargeSafe, chargeUnsafe, petitUnderMaster, petitUnderWeak, fondFirstLead, hunt, noProtection,
   firstTrumpLead, voidLead, forcedOverruff, milieuTrump, lowDiscard, chargeDiscard, takerLeadKing,
   partnerLeadDoubleton, fondTrumpLead, earlyRuff, excuseTakerSuit, excuseEarly, poigneeShown, t21Lead, fondTrumps,
   chienRead, laterLead, takerTrumpLead, weakFond, weakMilieu, kingThird, forcedRuffPartnerSide,
+  stopSignal: () => stopSignal(), highLow: () => highLow(),
 };
 
 describe('registry', () => {
@@ -326,6 +348,35 @@ describe('Excuse in defence (DEF-34)', () => {
     expect(ctx.legal).toEqual(['EX', 'T12']);
     expect(best(ctx).card).toBe('EX');
     expect(reasonOf(ctx, 'EX', 'DEF-34')!.text).toMatch(/arrêtez l'atout/);
+  });
+});
+
+describe('computer defenders read the FFT signals they are taught (DEF-34, DEF-33)', () => {
+  it("after a partner's Excuse \"stop\" on the first defence trump lead, no more trump leads", () => {
+    const control = stopSignal('T02');
+    expect(best(control).card.startsWith('T')).toBe(true); // without the signal: chasse au Petit (DEF-60)
+    const ctx = stopSignal();
+    expect(best(ctx).card.startsWith('T')).toBe(false);
+    for (const t of ['T15', 'T10', 'T07', 'T03']) {
+      const r = reasonOf(ctx, t, 'DEF-34')!;
+      expect(r.weight).toBeLessThan(0);
+      expect(r.text).toMatch(/arrêtez l'atout/);
+    }
+    expect(reasonIds(ctx, 'T10')).not.toContain('DEF-60');
+  });
+
+  it("after a partner's high-low doubleton, return the suit for his ruff on the third round", () => {
+    const ctx = highLow();
+    expect(best(ctx).card).toBe('S07');
+    const r = reasonOf(ctx, 'S07', 'DEF-33')!;
+    expect(r.weight).toBeGreaterThan(0);
+    expect(r.text).toMatch(/doubleton/);
+    expect(r.text).toContain('le 9 de Pique');
+  });
+
+  it('no ruff lead when the partner played low-high, or when the taker is void in the suit too', () => {
+    expect(reasonIds(highLow({ p2: 'S09', taker: 'S06' }, 'S03'), 'S07')).not.toContain('DEF-33');
+    expect(reasonIds(highLow({ p2: 'S03', taker: 'T04' }), 'S07')).not.toContain('DEF-33');
   });
 });
 

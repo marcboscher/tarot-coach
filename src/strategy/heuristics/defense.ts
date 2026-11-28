@@ -25,6 +25,10 @@ import {
 // milieu only (D-2), no Petit signal by a big trump (D-3), no low-card positive appel (D-4/DEF-49),
 // Excuse on the first defence trump lead = "stop" (D-5).
 //
+// Signals the computer defenders read back: DEF-34 "stop" (no more trump leads, via the trump verdict) and DEF-33
+// high-low (return the suit for the partner's ruff). DEF-30/31 and DEF-34's "je tiens la couleur" are taught as
+// conventions only: their texts state the FFT meaning without promising a partner's reaction.
+//
 // DEF-10 vs DEF-13 (no §4.8 ruling): DEF-10 names the Dame-Cavalier and Cavalier-Valet doubletons as a weak hand's
 // lead, so that specific case wins over DEF-13's "Dame seconde" / "suit headed by a Dame or Cavalier"; the top
 // honour is led.
@@ -444,10 +448,15 @@ const DEF_26: Heuristic = {
   },
 };
 
-/** DEF-33: FFT signal — in a defence suit, high-then-low shows a doubleton (you will ruff the third round). */
+/**
+ * DEF-33: FFT signal — in a defence suit, high-then-low shows a doubleton (you will ruff the third round).
+ * Both sides: following, play the high card of a small doubleton first; leading, read a partner's high-low and
+ * return the suit for his ruff.
+ */
 const DEF_33: Heuristic = {
-  id: 'DEF-33', role: 'defense', phase: 'follow', confidence: 'sourced',
+  id: 'DEF-33', role: 'defense', phase: 'endgame', confidence: 'sourced',
   score(ctx, card) {
+    if (ctx.trick.length === 0) return ruffReturn(this, ctx, card);
     const lead = ctx.trick.find((p) => p.card !== 'EX');
     if (!lead || !isPartner(ctx, lead.seat) || !sideCard(lead.card) || !sideCard(card)) return null;
     const s = suitOf(lead.card) as Suit;
@@ -457,9 +466,34 @@ const DEF_33: Heuristic = {
     if (completed(ctx).some((t) => ledSuit(t.cards) === s)) return null; // first round only
     if (ctx.trick.some((p) => p.seat === takerOf(ctx)) && !ctx.partnerWinning) return null;
     if (card !== mine.find((c) => c !== lowest(mine))) return null;
-    return reason(this, `Signal FFT : avec deux cartes à ${SUIT_NAMES[s]}, jouez d'abord la plus haute (${withArticle(card)}) puis la petite. Votre partenaire saura que vous pourrez couper au troisième tour.`, 4);
+    return reason(this, `Signal FFT : avec deux cartes à ${SUIT_NAMES[s]}, jouez d'abord la plus haute (${withArticle(card)}) puis la petite. Vos partenaires sauront que vous pourrez couper au troisième tour et pourront rejouer la couleur.`, 4);
   },
 };
+
+/** A partner's DEF-33 high-low in suit `s`: his two small cards, high first, on the first two rounds (led by a defender). */
+function highLowSignal(ctx: PlayCtx, s: Suit): { seat: number; cards: [CardId, CardId] } | null {
+  const rounds = completed(ctx).filter((t) => ledSuit(t.cards) === s);
+  if (rounds.length !== 2) return null;
+  const leader = rounds[0].cards.find((p) => p.card !== 'EX');
+  if (!leader || leader.seat === takerOf(ctx)) return null;
+  for (let seat = 0; seat < 4; seat++) {
+    if (!isPartner(ctx, seat) || seat === leader.seat) continue;
+    const [a, b] = rounds.map((t) => t.cards.find((p) => p.seat === seat)?.card);
+    if (!a || !b || suitOf(a) !== s || suitOf(b) !== s || rankOf(a) > 10 || rankOf(a) <= rankOf(b)) continue;
+    return { seat, cards: [a, b] };
+  }
+  return null;
+}
+
+/** DEF-33 read: after a partner's high-low, lead the suit a third time for his ruff (unless the taker is void too). */
+function ruffReturn(h: Heuristic, ctx: PlayCtx, card: CardId) {
+  if (!sideCard(card) || !takerCanTrump(ctx)) return null;
+  const s = suitOf(card) as Suit;
+  const sig = highLowSignal(ctx, s);
+  if (!sig || takerVoidIn(ctx, s) || !mayHoldTrumpAbove(ctx, sig.seat, 0)) return null;
+  if (card !== lowest(suitCards(ctx, s)) || points(card) >= 1.5 || discouraged(ctx, card)) return null;
+  return reason(h, `${capitalize(partnerName(ctx, sig.seat))} a joué ${withArticle(sig.cards[0])} puis ${withArticle(sig.cards[1])} : dans le système FFT, la plus haute d'abord montre un doubleton. Rejouez ${SUIT_NAMES[s]} avec ${withArticle(card)} : il n'en a plus et pourra couper.`, 12);
+}
 
 /** DEF-45 (+ DEF-42, MIS-12): with nothing to charge, discard low from your shortest unguarded suit. */
 const DEF_45: Heuristic = {
@@ -530,31 +564,52 @@ const DEF_71: Heuristic = {
   },
 };
 
-/** DEF-34: FFT Excuse signals — "stop trumps" on the defence's first trump lead; "I hold the suit" on the taker's suit. */
+/**
+ * DEF-34: FFT Excuse signals — "stop trumps" on the defence's first trump lead; "I hold the suit" on the taker's suit.
+ * Leading, a partner's "stop" is read through the shared trump verdict (no more trump leads).
+ */
 const DEF_34: Heuristic = {
-  id: 'DEF-34', role: 'defense', phase: 'follow', confidence: 'sourced',
+  id: 'DEF-34', role: 'defense', phase: 'endgame', confidence: 'sourced',
   score(ctx, card) {
+    if (ctx.trick.length === 0) {
+      if (!isTrump(card) || card === 'T01') return null;
+      const v = trumpVerdict(ctx);
+      return v?.id === 'DEF-34' ? reason(this, v.why, -15) : null;
+    }
     if (card !== 'EX' || keepExcuse(ctx) || defenceSure(ctx)) return null;
     const lead = ctx.trick.find((p) => p.card !== 'EX');
     if (!lead) return null;
     if (isTrump(lead.card) && isPartner(ctx, lead.seat)) {
-      const earlier = completed(ctx).some((t) => {
-        const f = t.cards.find((p) => p.card !== 'EX');
-        return f !== undefined && isTrump(f.card) && f.seat !== takerOf(ctx);
-      });
       const n = myTrumps(ctx).length;
-      if (earlier || !ctx.info.hand.includes('T01') || n > 5) return null;
-      return reason(this, `Signal FFT : l'Excuse sur la première entame atout de la défense veut dire « arrêtez l'atout ». Avec le Petit et seulement ${plural(n, 'atout')}, c'est ce qu'il vous faut : vos partenaires cesseront de tirer atout.`, 10);
+      if (firstDefenceTrumpLead(ctx) || !ctx.info.hand.includes('T01') || n > 5) return null;
+      return reason(this, `Signal FFT : l'Excuse sur la première entame atout de la défense veut dire « arrêtez l'atout ». Avec le Petit et seulement ${plural(n, 'atout')}, c'est ce qu'il vous faut : vos partenaires éviteront ensuite d'entamer atout.`, 10);
     }
     if (lead.seat === takerOf(ctx) && sideCard(lead.card)) {
       const s = suitOf(lead.card) as Suit;
       const rounds = completed(ctx).filter((t) => ledSuit(t.cards) === s).length;
       if (rounds > 1 || suitCards(ctx, s).length < 5) return null;
-      return reason(this, `Signal FFT : l'Excuse sur la couleur du preneur dit « je tiens ${SUIT_NAMES[s]}, jouez atout ». Avec ${suitCards(ctx, s).length} cartes à ${SUIT_NAMES[s]}, vous la tenez.`, 6);
+      return reason(this, `Dans le système FFT, l'Excuse sur la couleur du preneur signale « je tiens ${SUIT_NAMES[s]}, jouez atout ». Avec ${suitCards(ctx, s).length} cartes à ${SUIT_NAMES[s]}, vous la tenez.`, 6);
     }
     return null;
   },
 };
+
+/** The completed trick holding the defence's first trump lead, if any. */
+function firstDefenceTrumpLead(ctx: PlayCtx) {
+  return completed(ctx).find((t) => {
+    const f = t.cards.find((p) => p.card !== 'EX');
+    return f !== undefined && isTrump(f.card) && f.seat !== takerOf(ctx);
+  });
+}
+
+/** The partner who put the Excuse on the defence's first trump lead (FFT "stop trumps"), while the Petit is out. */
+function stopSignaller(ctx: PlayCtx): number | null {
+  const t = firstDefenceTrumpLead(ctx);
+  if (!t || ctx.inf.played.has('T01')) return null;
+  const leader = t.cards.find((p) => p.card !== 'EX')!.seat;
+  const ex = t.cards.find((p) => p.card === 'EX');
+  return ex && ex.seat !== leader && isPartner(ctx, ex.seat) ? ex.seat : null;
+}
 
 /** DEF-70: show the Excuse early, on a trick the defence cannot win — not as a lead. */
 const DEF_70: Heuristic = {
@@ -581,13 +636,17 @@ const DEF_70: Heuristic = {
 
 type TrumpVerdict = { kind: 'avoid' | 'lead'; id: string; why: string } | null;
 
-/** One verdict on leading trumps (KB D-1 FFT school), shared by DEF-12/16/60/61 and DEF-31. */
+/** One verdict on leading trumps (KB D-1 FFT school), shared by DEF-12/16/34/60/61 and DEF-31. */
 function trumpVerdict(ctx: PlayCtx): TrumpVerdict {
   if (!takerCanTrump(ctx)) return null;
   const t = takerOf(ctx);
   const pg = takerPoignee(ctx);
   if (pg) {
     return { kind: 'avoid', id: 'DEF-61', why: `${capitalize(takerName(ctx))} a montré une poignée de ${pg.cards.length} atouts : tirer atout ne fait que vider la défense. Jouez vos couleurs.` };
+  }
+  const stop = stopSignaller(ctx);
+  if (stop !== null) {
+    return { kind: 'avoid', id: 'DEF-34', why: `${capitalize(partnerName(ctx, stop))} a mis l'Excuse sur la première entame atout de la défense : dans le système FFT, cela veut dire « arrêtez l'atout ». Il protège probablement le Petit avec peu d'atouts : n'entamez plus atout.` };
   }
   if (ctx.info.hand.includes('T01') || !petitOut(ctx)) return null;
   if (ctx.inf.knownHolders['T01'] === t) {
@@ -634,7 +693,10 @@ const DEF_60 = trumpLeadRule('DEF-60', { avoid: -12, lead: 12 });
 const DEF_61 = trumpLeadRule('DEF-61', { avoid: -12, lead: 0 });
 const DEF_12 = trumpLeadRule('DEF-12', { avoid: 0, lead: 8 });
 
-/** DEF-31: FFT parity of the trump lead — odd = "≥ 7 trumps, play trumps", even = a mere proposal. */
+/**
+ * DEF-31: FFT parity of the trump lead — odd = "≥ 7 trumps, play trumps", even = a mere proposal.
+ * The computer partners do not read the parity, so the text states the convention without promising a reaction.
+ */
 const DEF_31: Heuristic = {
   id: 'DEF-31', role: 'defense', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
@@ -643,8 +705,8 @@ const DEF_31: Heuristic = {
     const odd = rankOf(card) % 2 === 1;
     if (odd !== n >= 7) return null;
     return reason(this, n >= 7
-      ? `Signal FFT : avec ${n} atouts, entamez un atout impair comme ${withArticle(card)} ; il dit « j'en ai au moins 7, jouez atout ».`
-      : `Signal FFT : avec ${n} atouts (moins de 7), entamez un atout pair comme ${withArticle(card)} ; un impair annoncerait au moins 7 atouts.`, 4);
+      ? `Dans le système FFT, entamer un atout impair signale au moins 7 atouts (« jouez atout ») : avec ${n} atouts, ${withArticle(card)} convient.`
+      : `Dans le système FFT, entamer un atout impair signale au moins 7 atouts : avec ${n} atouts (moins de 7), préférez un atout pair comme ${withArticle(card)}.`, 4);
   },
 };
 
@@ -940,8 +1002,8 @@ const DEF_30: Heuristic = {
     const r = rankOf(card);
     if (honour ? r > 5 : r < 6 || r > 10) return null;
     return reason(this, honour
-      ? `Signal FFT : une entame de l'As au 5 promet le Roi ou la Dame. ${capitalize(withArticle(card))} le dit à vos partenaires.`
-      : `Signal FFT : une entame du 6 au 10 nie le Roi et la Dame. ${capitalize(withArticle(card))} le dit à vos partenaires.`, 4);
+      ? `Dans le système FFT, une entame de l'As au 5 promet le Roi ou la Dame : c'est ce que signale ${withArticle(card)}.`
+      : `Dans le système FFT, une entame du 6 au 10 nie le Roi et la Dame : c'est ce que signale ${withArticle(card)}.`, 4);
   },
 };
 

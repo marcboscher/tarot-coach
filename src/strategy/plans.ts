@@ -275,7 +275,7 @@ export function defenderPlan(hand: readonly CardId[], ctx: DefenderCtx): Built {
   if (chienKnown && chienTrumps.length <= 1 && !f.hasPetit && (ctx.contract === 'prise' || ctx.contract === 'garde')) {
     const { b, say } = builder('D8', 'Chien pauvre en atouts, chasse au Petit');
     say('DEF-60', `Le chien n'avait ${chienTrumps.length === 0 ? 'aucun atout' : 'qu\'un atout'} : le preneur est sans doute court, la chasse au Petit est intéressante.`, 'sourced', 'regle.chien');
-    say('DEF-31', f.T >= 7 ? `Avec ${f.T} atouts, entamez un atout impair pour demander atout.` : 'Laissez le partenaire le plus long en atout mener la chasse.');
+    say('DEF-31', f.T >= 7 ? `Avec ${f.T} atouts : dans le système FFT, entamer un atout impair signale au moins 7 atouts.` : 'Laissez le partenaire le plus long en atout mener la chasse.');
     if (f.big > 0) say('DEF-24', 'Si un partenaire a de gros atouts derrière le preneur, jouez dans la coupe du preneur : c\'est le 2 pour 1.');
     return b;
   }
