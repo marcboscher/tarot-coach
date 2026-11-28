@@ -97,7 +97,24 @@ describe('bidAdvice', () => {
     expect(bid02?.confidence).toBe('disputed');
     expect(bid02!.weight).toBeGreaterThan(0);
     expect(g.adjusted).toBeGreaterThanOrEqual(g.threshold);
+    expect(g.verdict).toBe('limite'); // reached only through the disputed BID-02
     expect(a.recommended).toBe('garde');
+    expect(row(a, 'prise').reasons.find((r) => r.id === 'BID-02')!.text).toMatch(/la Garde est conseillée/);
+  });
+
+  it('BID-02 counts penalties but not bonuses: a 40-point hand last to speak stays a Prise', () => {
+    // 7 small trumps (one big), long ♠, last after three passes: BID-15 and BID-17 bonuses do not open BID-02.
+    const hand = ['T16', 'T12', 'T10', 'T08', 'T06', 'T04', 'T03', 'EX', 'S14', 'S09', 'S07', 'S05', 'S03', 'H13', 'D12', 'D06', 'C11', 'C05'];
+    expect(handPoints(hand).total).toBe(40);
+    const a = bidAdvice(info(hand, ['passe', 'passe', 'passe']));
+    expect(row(a, 'garde').reasons.some((r) => r.id === 'BID-02')).toBe(false);
+    expect(a.recommended).toBe('prise');
+  });
+
+  it('a near-Garde hand does not overcall an earlier Prise (BID-16, no BID-02 after a bid)', () => {
+    const a = bidAdvice(info(NEAR_GARDE, ['prise']));
+    expect(row(a, 'garde').reasons.some((r) => r.id === 'BID-02')).toBe(false);
+    expect(a.recommended).toBe('passe');
   });
 
   it('soft heuristics are point adjustments and do not compound into verdict steps', () => {
@@ -120,6 +137,7 @@ describe('bidAdvice', () => {
     expect(reason?.confidence).toBe('sourced');
     expect(reason?.text).toMatch(/Petit/);
     expect(g.verdict).not.toBe('recommandé');
+    expect(g.reasons.find((x) => x.id === 'BID-01')!.text).not.toMatch(/tient la Garde/);
     expect(g.reasons.find((x) => x.id === 'MIS-02')?.weight).toBe(-1);
   });
 
