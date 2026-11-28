@@ -22,7 +22,7 @@ import { CardsPopover, type ShownCards, Table } from './Table';
 import { ExplainPopover } from './TrickArea';
 import { useDialog } from './useDialog';
 import { SEAT_NAMES, signed } from './format';
-import { REDEAL_STUCK_TEXT, REDEAL_TEXT, useMatch } from './useMatch';
+import { REDEAL_STUCK_TEXT, REDEAL_TEXT, SAVE_FAILED_TEXT, useMatch } from './useMatch';
 
 type Overlay = 'settings' | 'about' | 'scores' | 'confirm-new' | null;
 
@@ -170,6 +170,11 @@ export function App() {
           <button type="button" class="btn btn--quiet" onClick={game.dismissError}>
             OK
           </button>
+        </div>
+      )}
+      {game.saveFailed && (
+        <div class="toast toast--quiet" role="status">
+          {SAVE_FAILED_TEXT}
         </div>
       )}
       {flag && flag.advice.recommended.type === 'play' && (

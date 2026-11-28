@@ -21,7 +21,7 @@ describe('store', () => {
 
   it('round-trips a match', () => {
     const m = newMatch(42);
-    save(m);
+    expect(save(m)).toBe(true);
     expect(load()).toEqual(m);
   });
 
@@ -52,6 +52,7 @@ describe('store', () => {
       },
     });
     expect(() => save(newMatch(1))).not.toThrow();
+    expect(save(newMatch(1))).toBe(false);
     expect(load()).toBeNull();
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
   });
@@ -59,6 +60,7 @@ describe('store', () => {
   it('works when localStorage does not exist at all', () => {
     vi.stubGlobal('localStorage', undefined);
     expect(() => save(newMatch(1))).not.toThrow();
+    expect(save(newMatch(1))).toBe(false);
     expect(load()).toBeNull();
   });
 });

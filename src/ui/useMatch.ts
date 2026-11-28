@@ -11,6 +11,10 @@ export const SWEEP_MS = 300;
 const REDEAL_BANNER_MS = 1800;
 const MAX_REDEALS = 20;
 const ERROR_MS = 4000;
+const SAVE_FAILED_MS = 4000;
+
+/** Discreet, non-blocking notice when the match could not be saved (storage unavailable or full). */
+export const SAVE_FAILED_TEXT = 'Sauvegarde impossible';
 
 export interface TrickHold {
   index: number;
@@ -40,11 +44,16 @@ export const REDEAL_TEXT: Record<NonNullable<GameState['redealReason']>, string>
  * `paused` (a screen or dialog covers the table) stops the computer seats and the timers.
  */
 export function useMatch(speedMs: number, paused = false) {
-  const [match, setMatch] = useState<Match>(() => {
-    const m = load() ?? newMatch();
-    save(m);
-    return m;
-  });
+  const [match, setMatch] = useState<Match>(() => load() ?? newMatch());
+  const [saveFailed, setSaveFailed] = useState(false);
+  /** Last save's outcome: the notice shows once per run of failures, not after every move. */
+  const saveOk = useRef(true);
+  const persist = (m: Match) => {
+    const ok = save(m);
+    if (!ok && saveOk.current) setSaveFailed(true);
+    saveOk.current = ok;
+  };
+  useEffect(() => persist(match), []);
   const [hold, setHold] = useState<TrickHold | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chienSeen, setChienSeen] = useState<string | null>(null);
@@ -59,7 +68,7 @@ export function useMatch(speedMs: number, paused = false) {
     if (done > seen.current) setHold({ index: done - 1, sweeping: false });
     else if (done < seen.current) setHold(null);
     seen.current = done;
-    save(next);
+    persist(next);
     setMatch(next);
   };
 
@@ -70,6 +79,12 @@ export function useMatch(speedMs: number, paused = false) {
     const t = setTimeout(() => commit(stepComputer(match)), speedMs);
     return () => clearTimeout(t);
   }, [match, holding, speedMs, paused, chienPending]);
+
+  useEffect(() => {
+    if (!saveFailed) return;
+    const t = setTimeout(() => setSaveFailed(false), SAVE_FAILED_MS);
+    return () => clearTimeout(t);
+  }, [saveFailed]);
 
   useEffect(() => {
     if (!error) return;
@@ -111,6 +126,7 @@ export function useMatch(speedMs: number, paused = false) {
     chienPending,
     ackChien: () => setChienSeen(chien),
     redealStuck,
+    saveFailed,
     dismissError: () => setError(null),
     collectTrick: () => {
       if (hold && !hold.sweeping) setHold({ ...hold, sweeping: true });
@@ -141,6 +157,7 @@ export function useMatch(speedMs: number, paused = false) {
     newGame: () => {
       clear();
       setHold(null);
+      setChienSeen(null);
       commit(newMatch());
     },
   };

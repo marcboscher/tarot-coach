@@ -220,3 +220,26 @@ function computerTakesWithChien(): Match {
   }
   throw new Error('no seed found');
 }
+
+describe('App save failure', () => {
+  it('shows a discreet "Sauvegarde impossible" toast when saving fails, without blocking play', async () => {
+    save(newMatch(12345, 3));
+    const real = globalThis.localStorage;
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => real.getItem(k),
+      setItem: () => {
+        throw new DOMException('quota', 'QuotaExceededError');
+      },
+      removeItem: (k: string) => real.removeItem(k),
+    });
+    try {
+      render(<App />);
+      expect(screen.getByRole('status').textContent).toContain('Sauvegarde impossible');
+      expect(button('Passe')).toBeTruthy(); // play goes on
+      await act(() => void vi.advanceTimersByTime(5000));
+      expect(screen.queryByText('Sauvegarde impossible')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

@@ -122,6 +122,19 @@
   font-weight: 400;
 }
 
+/* Save failure: small, at the top, out of the way of the hand and the other toasts. */
+.toast--quiet {
+  top: calc(64px + env(safe-area-inset-top));
+  bottom: auto;
+  padding: 6px 12px;
+  border-color: var(--ivory-dark);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 400;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
 /* ---------- deal summary and score sheet ---------- */
 .num {
   text-align: right;

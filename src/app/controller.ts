@@ -81,9 +81,15 @@ export function undo(m: Match): Match {
   return { ...m, current, snapshots, decisions };
 }
 
+/** The decisions of the deal now in `m.current` (the review only ever reads the current deal's). */
+function ownDecisions(m: Match): DecisionRecord[] {
+  return m.decisions.filter((d) => d.dealIndex === m.deals.length && (d.dealSeed === undefined || d.dealSeed === m.current.seed));
+}
+
 /**
  * Leaves a finished ('done') or cancelled ('redeal') deal. Done: records it, adds its deltas to the
  * totals, deals on with the next dealer. Redeal: new seed, same dealer, nothing recorded.
+ * Only the new deal's decisions are kept, so the saved match stays small however long it runs.
  * Unchanged in any other phase. The new deal can itself be a petit-sec 'redeal' (see `redealReason`
  * on the state): callers must loop on `isDealOver` and call `nextDeal` again until it returns null.
  */
@@ -91,12 +97,13 @@ export function nextDeal(m: Match): Match {
   const s = m.current;
   if (s.phase === 'redeal') {
     const redeals = m.redeals + 1;
-    return { ...m, redeals, current: newDeal(dealSeed(m.seed, m.deals.length, redeals), s.dealer), snapshots: [] };
+    const next = { ...m, redeals, current: newDeal(dealSeed(m.seed, m.deals.length, redeals), s.dealer), snapshots: [] };
+    return { ...next, decisions: ownDecisions(next) };
   }
   if (s.phase !== 'done' || !s.score || s.contract === null || s.taker === null) return m;
   const deltas = [...s.score.deltas];
   const deals = [...m.deals, { seed: s.seed, dealer: s.dealer, contract: s.contract, taker: s.taker, deltas }];
-  return {
+  const next = {
     ...m,
     deals,
     totals: m.totals.map((t, i) => t + deltas[i]),
@@ -104,4 +111,5 @@ export function nextDeal(m: Match): Match {
     snapshots: [],
     redeals: 0,
   };
+  return { ...next, decisions: ownDecisions(next) };
 }

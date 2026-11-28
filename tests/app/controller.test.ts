@@ -242,6 +242,30 @@ describe('deals', () => {
     expect(m.deals[0]).toMatchObject({ seed: expect.any(Number), contract: expect.any(String), taker: expect.any(Number) });
   });
 
+  it('nextDeal keeps only the new deal\'s decisions, so the save stays bounded over 40 deals', () => {
+    let m = newMatch(33);
+    let played = 0;
+    let guard = 0;
+    const sizes: number[] = [];
+    while (played < 40 && guard++ < 200) {
+      m = runDeal(m);
+      const wasDone = m.current.phase === 'done';
+      if (wasDone) {
+        // The end-of-deal review still sees the finished deal's decisions before nextDeal.
+        expect(m.decisions.some((d) => d.dealIndex === m.deals.length)).toBe(true);
+      }
+      m = nextDeal(m);
+      if (wasDone) played++;
+      expect(m.decisions.every((d) => d.dealIndex === m.deals.length && d.dealSeed === m.current.seed)).toBe(true);
+      expect(save(m)).toBe(true);
+      sizes.push(JSON.stringify(m).length);
+    }
+    expect(m.deals).toHaveLength(40);
+    // Only the deal summaries (~100 bytes each) accumulate: far below Safari's ~5 MB quota.
+    expect(Math.max(...sizes)).toBeLessThan(40_000);
+    expect(sizes[sizes.length - 1] - sizes[0]).toBeLessThan(40 * 200);
+  });
+
   it('nextDeal is a no-op mid-deal', () => {
     const m = newMatch(2);
     expect(nextDeal(m)).toBe(m);

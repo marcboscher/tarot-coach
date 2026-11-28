@@ -10,12 +10,15 @@ function storage(): Storage | null {
   }
 }
 
-/** Persists the match; silently does nothing when storage is unavailable (Safari private mode, quota). */
-export function save(m: Match): void {
+/** Persists the match. Never throws: false when storage is unavailable (Safari private mode) or full (quota). */
+export function save(m: Match): boolean {
   try {
-    storage()?.setItem(MATCH_KEY, JSON.stringify(m));
+    const st = storage();
+    if (!st) return false;
+    st.setItem(MATCH_KEY, JSON.stringify(m));
+    return true;
   } catch {
-    /* ignore */
+    return false;
   }
 }
 
