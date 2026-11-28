@@ -441,6 +441,48 @@ describe('review fixes (round 1)', () => {
   });
 });
 
+describe('review fixes (round 2)', () => {
+  it('a non-weak hand (6 trumps with the 16 and 18) gets no DEF-10 "Main faible"', () => {
+    const ctx = buildCtx({
+      seat: 0, taker: 2,
+      hand: ['T18', 'T16', 'T11', 'T08', 'T06', 'T03', 'H14', 'H09', 'H03', 'S08', 'S05', 'D09', 'D04', 'C10', 'C06', 'C02'],
+    });
+    for (const c of ctx.legal) {
+      expect(reasonIds(ctx, c)).not.toContain('DEF-10');
+      for (const r of scoreCard(ctx, c, ALL).reasons) expect(r.text).not.toContain('Main faible');
+    }
+  });
+
+  it('a weak profile never gets a small card from a Roi suit from DEF-10', () => {
+    const ctx = buildCtx({
+      seat: 0, taker: 2,
+      hand: ['H14', 'H09', 'H03', 'S08', 'S06', 'S04', 'D10', 'D08', 'D05', 'D02', 'C07', 'C04', 'C03', 'T02', 'T05', 'T09', 'T13', 'EX'],
+    });
+    for (const c of ['H09', 'H03']) expect(reasonIds(ctx, c)).not.toContain('DEF-10');
+    expect(reasonIds(ctx, 'S06')).toContain('DEF-10');
+  });
+
+  it('DEF-10 says "une couleur courte" when a shorter singleton exists', () => {
+    const ctx = buildCtx({
+      seat: 0, taker: 2,
+      hand: ['H09', 'S08', 'S06', 'S04', 'D10', 'D08', 'D05', 'D02', 'C07', 'C04', 'C03', 'C02', 'T02', 'T05', 'T09', 'T13'],
+    });
+    expect(reasonOf(ctx, 'S06', 'DEF-10')!.text).toContain('une couleur courte');
+  });
+
+  it('DEF-60 chien-trumps text is hedged for a hand without the Petit', () => {
+    const ctx = buildCtx({
+      seat: 0, taker: 1,
+      chienSeen: ['T03', 'T07', 'T12', 'S02', 'H05', 'D03'],
+      hand: ['T20', 'T10', 'T06', 'S10', 'S06', 'H09', 'H04', 'D10', 'D08', 'C07', 'C04'],
+    });
+    const r = reasonOf(ctx, 'T10', 'DEF-60')!;
+    expect(r.weight).toBeLessThan(0);
+    expect(r.text).toContain("s'il est chez un partenaire");
+    expect(r.text).not.toContain('de votre camp');
+  });
+});
+
 describe("opponent trumps from a defender's seat (util generalisation)", () => {
   it('counts the taker as the opponent and says the partners may hold some', () => {
     const ctx = hunt();

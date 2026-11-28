@@ -517,7 +517,7 @@ function trumpVerdict(ctx: PlayCtx): TrumpVerdict {
   }
   const ct = ctx.info.chienSeen.filter(isTrump).length;
   if (chienShown(ctx) && ct >= 3) {
-    return { kind: 'avoid', id: 'DEF-60', why: `Le chien contenait ${ct} atouts : le preneur en a probablement beaucoup (poignée possible). Ne tirez pas atout, protégez plutôt le Petit de votre camp.` };
+    return { kind: 'avoid', id: 'DEF-60', why: `Le chien contenait ${ct} atouts : le preneur en a probablement beaucoup (poignée possible). Ne tirez pas atout : le Petit n'est pas tombé et, s'il est chez un partenaire, une entame atout l'exposerait.` };
   }
   const prot = myTrumps(ctx).filter((c) => rankOf(c) >= 19);
   if (prot.length === 0) {
@@ -639,8 +639,10 @@ const MIS_07: Heuristic = {
     const s = suitOf(card) as Suit;
     if (seat === 'devant' || !unopened(ctx, s)) return null;
     if (!mis07Suit(ctx, s)) return null;
-    // Only relative to a better lead: when every side suit is honour-less and unopened, there is none (DEF-10 then).
-    if (![...sideSuits(ctx).keys()].some((x) => !mis07Suit(ctx, x))) return null;
+    // Only relative to a better lead: a suit MIS-07 does not target and DEF-13 does not forbid. Without one
+    // (e.g. every suit honour-less and unopened), there is nothing better to open (DEF-10 then).
+    const better = [...sideSuits(ctx).entries()].some(([x, cs]) => !mis07Suit(ctx, x) && cs.some((c) => (DEF_13.score(ctx, c)?.weight ?? 0) >= 0));
+    if (!better) return null;
     const after = seat === 'fond' ? 'jouera en dernier' : 'jouera après vous';
     return reason(this, `Vous êtes ${SEAT_TEXT[seat]} : n'ouvrez pas ${SUIT_NAMES[s]}, où vous n'avez ni Roi ni Dame. Le preneur ${after} et ferait ses honneurs intermédiaires ; laissez le joueur devant le preneur ouvrir les couleurs.`, -8);
   },
@@ -736,20 +738,28 @@ function weakLeadCard(cs: CardId[]): CardId {
   return !holds(cs, 14) && !holds(cs, 13) && deny.length > 0 ? lowest(deny) : lowest(cs);
 }
 
-/** DEF-10: a weak hand (not the main forte) opens its shortest suit (a doubleton at best), not a long one. */
+/** KB §6.2 D6 weak hand: few trumps (≤ 4, none of 16–21) and few points (honours worth ≤ 6, e.g. one Roi and a Valet). */
+function weakHand(ctx: PlayCtx): boolean {
+  const t = myTrumps(ctx);
+  const honours = [...sideSuits(ctx).values()].flat().reduce((sum, c) => sum + (rankOf(c) >= 11 ? points(c) : 0), 0);
+  return t.length <= 4 && !t.some((c) => rankOf(c) >= BIG) && honours <= 6;
+}
+
+/** DEF-10: a weak hand opens a short suit (2–3 cards, never a Roi suit), not a long one. */
 const DEF_10: Heuristic = {
   id: 'DEF-10', role: 'defense', phase: 'lead', confidence: 'sourced',
   score(ctx, card) {
-    if (!sideCard(card) || ctx.trickNo > EARLY || mainForte(ctx) || !takerCanTrump(ctx)) return null;
+    if (!sideCard(card) || ctx.trickNo > EARLY || !weakHand(ctx) || !takerCanTrump(ctx)) return null;
     const options = [...sideSuits(ctx).entries()]
-      .filter(([, cs]) => cs.length >= 2 && cs.length <= 3) // a short suit, a doubleton at best (KB DEF-10)
+      .filter(([, cs]) => cs.length >= 2 && cs.length <= 3 && !holds(cs, 14)) // short suit, doubleton at best; Roi suits: DEF-11
       .map(([s, cs]) => ({ s, cs, c: weakLeadCard(cs) }))
       .filter((o) => !discouraged(ctx, o.c));
     if (options.length === 0) return null;
     const min = Math.min(...options.map((o) => o.cs.length));
     const mine = options.find((o) => o.c === card && o.cs.length === min);
     if (!mine) return null;
-    return reason(this, `Main faible (${plural(myTrumps(ctx).length, 'atout')}) : entamez votre couleur la plus courte, ${SUIT_NAMES[mine.s]} (${plural(min, 'carte')}), avec ${withArticle(card)}. Vous ne livrez pas de points et vous cherchez la coupe du preneur.`, 6);
+    const shortest = Math.min(...[...sideSuits(ctx).values()].map((cs) => cs.length)) === min;
+    return reason(this, `Main faible (${plural(myTrumps(ctx).length, 'atout')}, aucun gros atout, peu d'honneurs) : entamez ${shortest ? 'votre couleur la plus courte' : 'une couleur courte'}, ${SUIT_NAMES[mine.s]} (${plural(min, 'carte')}), avec ${withArticle(card)}. Vous ne livrez pas de points et vous cherchez la coupe du preneur.`, 6);
   },
 };
 
