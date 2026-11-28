@@ -488,7 +488,7 @@ function ruffReturn(h: Heuristic, ctx: PlayCtx, card: CardId) {
   const sig = highLowSignal(ctx, s);
   if (!sig || takerVoidIn(ctx, s) || !mayHoldTrumpAbove(ctx, sig.seat, 0)) return null;
   if (card !== lowest(suitCards(ctx, s)) || points(card) >= 1.5 || discouraged(ctx, card)) return null;
-  return reason(h, `${capitalize(partnerName(ctx, sig.seat))} a joué ${withArticle(sig.cards[0])} puis ${withArticle(sig.cards[1])} : dans le système FFT, la plus haute d'abord montre un doubleton. Rejouez ${SUIT_NAMES[s]} avec ${withArticle(card)} : il n'en a plus et pourra couper.`, 12);
+  return reason(h, `${capitalize(partnerName(ctx, sig.seat))} a joué ${withArticle(sig.cards[0])} puis ${withArticle(sig.cards[1])} : dans le système FFT, la plus haute d'abord montre un doubleton. Rejouez ${SUIT_NAMES[s]} avec ${withArticle(card)} : il n'en a probablement plus et pourra couper.`, 12);
 }
 
 /** DEF-45 (+ DEF-42, MIS-12): with nothing to charge, discard low from your shortest unguarded suit. */
@@ -577,7 +577,7 @@ const DEF_34: Heuristic = {
     if (!lead) return null;
     if (isTrump(lead.card) && isPartner(ctx, lead.seat)) {
       const n = myTrumps(ctx).length;
-      if (firstDefenceTrumpLead(ctx) || !ctx.info.hand.includes('T01') || n > 5) return null;
+      if (firstDefenceTrumpLead(ctx) || !stopSender(ctx)) return null;
       return reason(this, `Signal FFT : l'Excuse sur la première entame atout de la défense veut dire « arrêtez l'atout ». Avec le Petit et seulement ${plural(n, 'atout')}, c'est ce qu'il vous faut : vos partenaires éviteront ensuite d'entamer atout.`, 10);
     }
     if (lead.seat === takerOf(ctx) && sideCard(lead.card)) {
@@ -598,13 +598,21 @@ function firstDefenceTrumpLead(ctx: PlayCtx) {
   });
 }
 
-/** The partner who put the Excuse on the defence's first trump lead (FFT "stop trumps"), while the Petit is out. */
+/**
+ * The partner who put the Excuse on the defence's first trump lead (FFT "stop trumps"), while that partner may hold
+ * the Petit: not played, not in my hand, not known to be with the taker.
+ */
 function stopSignaller(ctx: PlayCtx): number | null {
   const t = firstDefenceTrumpLead(ctx);
-  if (!t || ctx.inf.played.has('T01')) return null;
+  if (!t || !petitOut(ctx) || ctx.inf.knownHolders['T01'] === takerOf(ctx)) return null;
   const leader = t.cards.find((p) => p.card !== 'EX')!.seat;
   const ex = t.cards.find((p) => p.card === 'EX');
   return ex && ex.seat !== leader && isPartner(ctx, ex.seat) ? ex.seat : null;
+}
+
+/** I may send DEF-34's "stop": the Petit in hand with at most 5 trumps. */
+function stopSender(ctx: PlayCtx): boolean {
+  return ctx.info.hand.includes('T01') && myTrumps(ctx).length <= 5;
 }
 
 /** DEF-70: show the Excuse early, on a trick the defence cannot win — not as a lead. */
@@ -619,6 +627,11 @@ const DEF_70: Heuristic = {
       return reason(this, `N'entamez pas l'Excuse : ${next} choisirait alors la couleur à votre place. Placez-la plutôt sur un pli que la défense ne peut pas gagner.`, -6);
     }
     if (keepExcuse(ctx) || ctx.trickNo > EARLY) return null;
+    // On a partner's first defence trump lead the Excuse means "stop trumps" (DEF-34): only its sender plays it there.
+    const lead = ctx.trick.find((p) => p.card !== 'EX');
+    if (lead && isTrump(lead.card) && isPartner(ctx, lead.seat) && !firstDefenceTrumpLead(ctx) && !stopSender(ctx)) {
+      return reason(this, "Ne placez pas l'Excuse sur la première entame atout de la défense : vos partenaires le liraient comme « arrêtez l'atout » (signal FFT). Gardez-la pour un autre pli perdu.", -8);
+    }
     const w = winningCard(ctx);
     if (!w || w.seat !== takerOf(ctx)) return null;
     if (ctx.legal.some((c) => c !== 'EX' && winsNow(ctx, c))) return null;

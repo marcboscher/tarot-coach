@@ -3,7 +3,7 @@ import type { CardId } from '../../src/engine/cards';
 import { HEURISTICS, type PlayCtx, scoreCard } from '../../src/strategy/heuristics';
 import { DEFENSE_HEURISTICS, GENERAL_HEURISTICS } from '../../src/strategy/heuristics/all';
 import { oppTrumps, oppTrumpsText } from '../../src/strategy/heuristics/util';
-import { buildCtx } from './helpers';
+import { type CtxSpec, buildCtx } from './helpers';
 
 // Seats: I am seat 0 unless stated. Play passes to (s + 1) % 4.
 // Defender seats relative to the taker (KB §0): devant = taker + 3, milieu = taker + 2, fond = taker + 1.
@@ -220,12 +220,13 @@ const forcedRuffPartnerSide = () => buildCtx({
 /** Partner 2 (fond) made the defence's first trump lead, partner 3 put the Excuse on it (FFT "stop"); I now lead
  *  from devant with the 20, 5 trumps and a chien without trumps (a DEF-60 hunt otherwise). */
 const HUNT_HAND: CardId[] = ['T20', 'T15', 'T10', 'T07', 'T03', 'S08', 'S06', 'S11', 'H09', 'H04', 'H11', 'D10', 'D08', 'C07', 'C04', 'C02'];
-const stopSignal = (partner3: CardId = 'EX') => buildCtx({
+const stopSignalSpec = (partner3: CardId = 'EX'): CtxSpec => ({
   seat: 0, taker: 1, emptyTricks: 1,
   chienSeen: ['S01', 'S02', 'H05', 'D03', 'C06', 'C09'],
   completed: [[{ seat: 2, card: 'T05' }, { seat: 3, card: partner3 }, { seat: 0, card: 'T09' }, { seat: 1, card: 'T14' }]],
   hand: HUNT_HAND,
 });
+const stopSignal = (partner3: CardId = 'EX') => buildCtx(stopSignalSpec(partner3));
 
 /** I led the Roi then the Dame de Pique; partner 2 played the 9 then the 3 (FFT high-low doubleton); I lead again. */
 const highLow = (round2: { p2: CardId; taker: CardId } = { p2: 'S03', taker: 'S06' }, round1p2: CardId = 'S09') => buildCtx({
@@ -379,6 +380,32 @@ describe('computer defenders read the FFT signals they are taught (DEF-34, DEF-3
     expect(reasonIds(ctx, 'T10')).not.toContain('DEF-60');
   });
 
+  it('no "stop" reading when I hold the Petit or it is known to be with the taker', () => {
+    const mine = buildCtx({ ...stopSignalSpec(), hand: HUNT_HAND.map((c) => (c === 'T03' ? 'T01' : c)) });
+    for (const t of ['T15', 'T10', 'T07']) expect(reasonIds(mine, t)).not.toContain('DEF-34');
+    const chien = buildCtx({ ...stopSignalSpec(), chienSeen: ['T01', 'S02', 'H05', 'D03', 'C06', 'C09'] });
+    expect(chien.inf.knownHolders['T01']).toBe(1);
+    for (const t of ['T15', 'T10', 'T07', 'T03']) expect(reasonIds(chien, t)).not.toContain('DEF-34');
+  });
+
+  it("no early Excuse on a partner's first defence trump lead without the Petit (it would read as « arrêtez l'atout »)", () => {
+    // Taker 3; partner 1 leads the defence's first trump, partner 2 follows, the taker wins with the 18; I am last.
+    const spec = (hand: CardId[]) => buildCtx({
+      seat: 0, taker: 3, emptyTricks: 2,
+      hand,
+      trick: [{ seat: 1, card: 'T05' }, { seat: 2, card: 'T07' }, { seat: 3, card: 'T18' }],
+    });
+    const ctx = spec(['EX', 'T04', 'T09', 'T11', 'S05', 'H07', 'D09', 'C03']);
+    const r = reasonOf(ctx, 'EX', 'DEF-70')!;
+    expect(r.weight).toBeLessThan(0);
+    expect(r.text).toMatch(/arrêtez l'atout/);
+    expect(best(ctx).card).not.toBe('EX');
+    // The DEF-34 sender (Petit, ≤ 5 trumps) still plays it.
+    const sender = spec(['EX', 'T01', 'T04', 'T09', 'S05', 'H07', 'D09', 'C03']);
+    expect(best(sender).card).toBe('EX');
+    expect((reasonOf(sender, 'EX', 'DEF-70')?.weight ?? 0)).toBeGreaterThanOrEqual(0);
+  });
+
   it("after a partner's high-low doubleton, return the suit for his ruff on the third round", () => {
     const ctx = highLow();
     expect(best(ctx).card).toBe('S07');
@@ -386,6 +413,7 @@ describe('computer defenders read the FFT signals they are taught (DEF-34, DEF-3
     expect(r.weight).toBeGreaterThan(0);
     expect(r.text).toMatch(/doubleton/);
     expect(r.text).toContain('le 9 de Pique');
+    expect(r.text).toContain("il n'en a probablement plus et pourra couper");
   });
 
   it('no ruff lead when the partner played low-high, or when the taker is void in the suit too', () => {
