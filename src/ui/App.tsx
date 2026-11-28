@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { isDealOver, isHumanTurn } from '../app/controller';
 import { type Settings as SettingsData, loadSettings, saveSettings } from '../app/settings';
 import { type Advice, advise, explainMove, handPlan } from '../coach/coach';
+import { tracking } from '../coach/advise';
+import { reportText } from '../coach/report';
+import { deviates, reviewDeal } from '../coach/review';
+import { withArticle } from '../strategy/fr';
 import type { CardId } from '../engine/cards';
 import type { GameState } from '../engine/game';
 import { contractLabel } from '../engine/scoring';
@@ -33,8 +37,12 @@ export function App() {
   const [advice, setAdvice] = useState<{ state: GameState; advice: Advice } | null>(null);
   const [adviceOpen, setAdviceOpen] = useState(false);
   const [explain, setExplain] = useState<{ trickIndex: number; seat: number } | null>(null);
+  /** Live flag: the advice recorded for the human's last card when it went against the coach. */
+  const [flag, setFlag] = useState<RecordedAdvice | null>(null);
+  /** That recorded advice, opened from the toast ("Pourquoi ?"). */
+  const [flagged, setFlagged] = useState<RecordedAdvice | null>(null);
 
-  const paused = rules !== null || overlay !== null || menu || shown !== null || planOpen || adviceOpen || explain !== null;
+  const paused = rules !== null || overlay !== null || menu || shown !== null || planOpen || adviceOpen || flagged !== null || explain !== null;
   const game = useMatch(settings.aiSpeedMs, paused);
   const { match, hold } = game;
   const s = match.current;
@@ -45,6 +53,22 @@ export function App() {
   useEffect(() => {
     setPlanOpen(settings.coachLevel === 'auto' && s.phase === 'bidding');
   }, [dealKey]);
+
+  // A new human card against the coach (beyond the review threshold): a short, non-blocking toast.
+  const decisionCount = useRef(match.decisions.length);
+  useEffect(() => {
+    const grew = match.decisions.length > decisionCount.current;
+    decisionCount.current = match.decisions.length;
+    const last = match.decisions[match.decisions.length - 1];
+    const before = match.snapshots[match.snapshots.length - 1];
+    if (!grew || !settings.liveFlags || !last || !before || last.humanAction.type !== 'play' || last.coachAction.type !== 'play' || !deviates(last)) return;
+    setFlag({ state: before, advice: { recommended: last.coachAction, why: last.coachReasons, tracking: tracking(infoSet(before, 0)) } });
+  }, [match.decisions.length]);
+  useEffect(() => {
+    if (!flag) return;
+    const t = setTimeout(() => setFlag(null), FLAG_MS);
+    return () => clearTimeout(t);
+  }, [flag]);
 
   const openRule = (focus: RuleId | null) => setRules({ focus });
   const changeSettings = (next: SettingsData) => {
@@ -143,6 +167,21 @@ export function App() {
           </button>
         </div>
       )}
+      {flag && flag.advice.recommended.type === 'play' && (
+        <div class="toast toast--flag" role="status">
+          <span>Le coach aurait joué {withArticle(flag.advice.recommended.card)}</span>
+          <button
+            type="button"
+            class="btn btn--link btn--inline"
+            onClick={() => {
+              setFlagged(flag);
+              setFlag(null);
+            }}
+          >
+            Pourquoi ?
+          </button>
+        </div>
+      )}
       {shown && <CardsPopover shown={shown} showIndex={settings.showIndex} onClose={() => setShown(null)} />}
 
       {showSummary && (
@@ -152,10 +191,26 @@ export function App() {
           onScoreSheet={() => setOverlay('scores')}
           onOpenRule={openRule}
           showIndex={settings.showIndex}
+          review={reviewDeal(match, match.deals.length)}
         />
       )}
       {adviceOpen && current && (
-        <AdvicePanel advice={current} showIndex={settings.showIndex} onClose={() => setAdviceOpen(false)} onOpenRule={openRule} />
+        <AdvicePanel
+          advice={current}
+          showIndex={settings.showIndex}
+          onClose={() => setAdviceOpen(false)}
+          onOpenRule={openRule}
+          report={reportText(match, s, current)}
+        />
+      )}
+      {flagged && (
+        <AdvicePanel
+          advice={flagged.advice}
+          showIndex={settings.showIndex}
+          onClose={() => setFlagged(null)}
+          onOpenRule={openRule}
+          report={reportText(match, flagged.state, flagged.advice)}
+        />
       )}
       {explained && <ExplainPopover explanation={explained} onOpenRule={openRule} onClose={() => setExplain(null)} />}
       {planOpen && planAvailable && <CoachPanel plan={handPlan(infoSet(s, 0))} onClose={() => setPlanOpen(false)} onOpenRule={openRule} />}
@@ -191,6 +246,11 @@ export function App() {
     </div>
   );
 }
+
+/** How long the live flag stays on screen. */
+const FLAG_MS = 6000;
+
+type RecordedAdvice = { state: GameState; advice: Advice };
 
 const DECISION_PHASES = new Set<GameState['phase']>(['bidding', 'ecart', 'announce', 'play']);
 

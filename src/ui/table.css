@@ -726,6 +726,13 @@ h3 {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 
+/* Live flag: the coach would have played another card (non-blocking, above the hand). */
+.toast--flag {
+  border-color: var(--gilt-dark);
+  color: var(--ink);
+  font-weight: 400;
+}
+
 /* ---------- deal summary and score sheet ---------- */
 .num {
   text-align: right;
@@ -798,6 +805,46 @@ h3 {
   flex-wrap: wrap;
   gap: 4px;
 }
+.review {
+  margin-top: 16px;
+  border-top: 2px solid var(--gilt);
+  padding-top: 8px;
+}
+.review__title {
+  margin: 0 0 6px;
+}
+.review__empty {
+  font-style: italic;
+}
+.review__items {
+  margin: 0;
+  padding-left: 22px;
+}
+.review__items > li {
+  margin-bottom: 10px;
+}
+.review__items > li.is-undone {
+  color: var(--ink-soft);
+}
+.review__place {
+  font-weight: 700;
+}
+.review__line {
+  margin: 2px 0;
+}
+.review__why {
+  margin: 2px 0;
+  padding-left: 18px;
+  color: var(--ink-soft);
+}
+.review__cost {
+  margin: 2px 0;
+  color: var(--danger);
+}
+.report__done {
+  margin-left: 8px;
+  font-style: italic;
+}
 .scores__wrap {
   overflow-x: auto;
 }
@@ -862,10 +909,6 @@ h3 {
   width: 22px;
   height: 22px;
   accent-color: var(--gilt-dark);
-}
-.soon {
-  font-style: italic;
-  color: var(--ink-soft);
 }
 
 /* ---------- rulebook screen ---------- */

@@ -3,7 +3,7 @@ import type { Action } from '../engine/game';
 import { type Inferences, chelemInProgress, infer } from '../knowledge/inference';
 import type { InfoSet } from '../knowledge/infoset';
 import { bidAdvice } from '../strategy/bidding';
-import { type RankedAction, decide } from '../strategy/decide';
+import { type Decision, type RankedAction, decide } from '../strategy/decide';
 import { frList, withArticle } from '../strategy/fr';
 import { SUIT_NAMES } from '../strategy/handEval';
 import type { Reason } from '../strategy/types';
@@ -28,7 +28,11 @@ const MAX_TRACKING = 5;
 const BIG_TRUMP = 18;
 
 export function advise(info: InfoSet): Advice {
-  const d = decide(info); // no rng: the best option, deterministically
+  return adviceFrom(info, decide(info)); // no rng: the best option, deterministically
+}
+
+/** The advice for an rng-free `decide(info)` already computed (the controller also needs its scores). */
+export function adviceFrom(info: InfoSet, d: Decision): Advice {
   return { recommended: d.action, why: why(d.action, d.summary, d.ranked), tracking: tracking(info), alternative: alternative(info, d.action, d.ranked) };
 }
 

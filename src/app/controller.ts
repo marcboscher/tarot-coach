@@ -1,9 +1,10 @@
 import { type Action, type GameState, IllegalAction, apply, newDeal, pendingActor } from '../engine/game';
 import { makeRng } from '../engine/rng';
-import { advise } from '../coach/advise';
+import { adviceFrom } from '../coach/advise';
+import { sameAction } from '../coach/review';
 import { infoSet } from '../knowledge/infoset';
 import { decide } from '../strategy/decide';
-import { HUMAN_SEAT, type Match, dealSeed, hashInts } from './match';
+import { type DecisionRecord, HUMAN_SEAT, type Match, dealSeed, hashInts } from './match';
 
 export function isHumanTurn(m: Match): boolean {
   return pendingActor(m.current) === HUMAN_SEAT;
@@ -41,16 +42,25 @@ function computerRng(m: Match, seat: number): () => number {
 export function humanAct(m: Match, a: Action): Match {
   if (a.seat !== HUMAN_SEAT) throw new IllegalAction("Ce n'est pas votre place.");
   const next = apply(m.current, a); // validates before anything is recorded
-  const coach = advise(infoSet(m.current, HUMAN_SEAT)); // the coach's view at that moment, silently
-  return {
-    ...m,
-    current: next,
-    snapshots: [...m.snapshots, m.current],
-    decisions: [
-      ...m.decisions,
-      { dealIndex: m.deals.length, phase: m.current.phase, humanAction: a, coachAction: coach.recommended, coachReasons: coach.why, undone: false },
-    ],
+  // The coach's view at that moment, silently.
+  const info = infoSet(m.current, HUMAN_SEAT);
+  const d = decide(info);
+  const coach = adviceFrom(info, d);
+  const score = (x: Action) => d.ranked.find((r) => sameAction(r.action, x))?.score;
+  const s = m.current;
+  const record: DecisionRecord = {
+    dealIndex: m.deals.length,
+    phase: s.phase,
+    humanAction: a,
+    coachAction: coach.recommended,
+    coachReasons: coach.why,
+    undone: false,
+    coachScore: score(coach.recommended),
+    humanScore: score(a),
+    dealSeed: s.seed,
+    ...(s.phase === 'play' ? { trickNo: s.tricks.length } : {}),
   };
+  return { ...m, current: next, snapshots: [...m.snapshots, s], decisions: [...m.decisions, record] };
 }
 
 /** Exactly one computer action if a computer seat is pending, else `m` unchanged. */

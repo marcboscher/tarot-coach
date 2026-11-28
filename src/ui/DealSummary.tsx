@@ -1,9 +1,11 @@
+import type { Review as ReviewData } from '../coach/review';
 import type { GameState } from '../engine/game';
 import { contractLabel } from '../engine/scoring';
 import type { RuleId } from '../rules/rulebook';
 import { CardView, type ShowIndex } from './CardView';
 import { Modal } from './Modal';
 import { OF_SEAT, SEAT_NAMES, num, signed } from './format';
+import { Review } from './Review';
 
 export interface DealSummaryProps {
   state: GameState;
@@ -11,9 +13,11 @@ export interface DealSummaryProps {
   onScoreSheet: () => void;
   onOpenRule: (id: RuleId) => void;
   showIndex: ShowIndex;
+  /** The human's decisions against the coach in this deal. */
+  review?: ReviewData;
 }
 
-export function DealSummary({ state, onNext, onScoreSheet, onOpenRule, showIndex }: DealSummaryProps) {
+export function DealSummary({ state, onNext, onScoreSheet, onOpenRule, showIndex, review }: DealSummaryProps) {
   const sc = state.score;
   if (!sc || state.contract === null || state.taker === null) return null;
   const taker = state.taker;
@@ -88,6 +92,7 @@ export function DealSummary({ state, onNext, onScoreSheet, onOpenRule, showIndex
           </div>
         </div>
       )}
+      {review && <Review review={review} onOpenRule={onOpenRule} />}
     </Modal>
   );
 }

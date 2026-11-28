@@ -22,6 +22,13 @@ export interface DecisionRecord {
   coachAction: Action;
   coachReasons: Reason[];
   undone: boolean;
+  /** Scores of the coach's and the human's actions in the same ranking (absent in older saves, or when the human's option was not ranked). */
+  coachScore?: number;
+  humanScore?: number;
+  /** Seed of the deal the decision belongs to: tells a cancelled deal's decisions from the replayed slot's. */
+  dealSeed?: number;
+  /** 1-based trick number for a card play or poignée. */
+  trickNo?: number;
 }
 
 export interface Match {

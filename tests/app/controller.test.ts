@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { humanAct, isDealOver, isHumanTurn, needsComputer, nextDeal, stepComputer, undo } from '../../src/app/controller';
 import { type Match, newMatch } from '../../src/app/match';
 import { load, save } from '../../src/app/store';
-import { IllegalAction } from '../../src/engine/game';
+import { IllegalAction, legalActions } from '../../src/engine/game';
 import { infoSet } from '../../src/knowledge/infoset';
 import { decide } from '../../src/strategy/decide';
 
@@ -82,6 +82,18 @@ describe('stepComputer / helpers', () => {
     expect(() => humanAct(m, { type: 'play', seat: 0, card: 'T21' })).toThrow(IllegalAction);
     expect(m.decisions).toHaveLength(0);
     expect(m.snapshots).toHaveLength(0);
+  });
+
+  it('humanAct records both scores from the same ranking, the deal seed and the trick number', () => {
+    const m = find((x) => isHumanTurn(x) && x.current.phase === 'play' && legalActions(x.current).filter((a) => a.type === 'play').length > 1);
+    const d = decide(infoSet(m.current, 0));
+    const other = d.ranked[d.ranked.length - 1];
+    const r = humanAct(m, other.action).decisions.at(-1)!;
+    expect(r.coachAction).toEqual(d.action);
+    expect(r.coachScore).toBe(d.ranked[0].score);
+    expect(r.humanScore).toBe(other.score);
+    expect(r.dealSeed).toBe(m.current.seed);
+    expect(r.trickNo).toBe(m.current.tricks.length);
   });
 });
 

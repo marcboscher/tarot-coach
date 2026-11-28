@@ -55,7 +55,7 @@ export function Settings({ settings, onChange, onClose }: SettingsProps) {
       </label>
       <label class="check">
         <input type="checkbox" checked={settings.liveFlags} onChange={(e) => set('liveFlags', (e.target as HTMLInputElement).checked)} />
-        Signaler aussitôt un coup contraire au conseil <span class="soon">(bientôt disponible)</span>
+        Signaler aussitôt un coup contraire au conseil
       </label>
     </Modal>
   );

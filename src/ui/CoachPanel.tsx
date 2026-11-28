@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
 import type { Advice, HandPlan } from '../coach/coach';
 import type { Action } from '../engine/game';
 import { type RuleId, rule } from '../rules/rulebook';
@@ -114,10 +115,55 @@ export interface AdvicePanelProps {
   showIndex: ShowIndex;
   onClose: () => void;
   onOpenRule: (id: RuleId) => void;
+  /** Text copied by "Signaler ce conseil" (seed, deal, actions, hand, advice). */
+  report?: string;
+}
+
+/** Copies `text`: the Clipboard API, else a selected textarea and the legacy copy command. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* fall back below */
+  }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  try {
+    return typeof document.execCommand === 'function' && document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
+}
+
+function ReportButton({ text }: { text: string }) {
+  const [status, setStatus] = useState<string | null>(null);
+  const copy = async () => setStatus((await copyText(text)) ? 'Copié' : 'Copie impossible');
+  return (
+    <p class="report">
+      <button type="button" class="btn btn--link btn--inline" onClick={copy}>
+        Signaler ce conseil
+      </button>
+      {status && (
+        <span class="report__done" role="status">
+          {status}
+        </span>
+      )}
+    </p>
+  );
 }
 
 /** "Conseil": what to do now, why, what the coach is tracking, and a close alternative. */
-export function AdvicePanel({ advice, showIndex, onClose, onOpenRule }: AdvicePanelProps) {
+export function AdvicePanel({ advice, showIndex, onClose, onOpenRule, report }: AdvicePanelProps) {
   return (
     <SlideOver title="Conseil" onClose={onClose}>
       <ActionView action={advice.recommended} showIndex={showIndex} />
@@ -158,6 +204,7 @@ export function AdvicePanel({ advice, showIndex, onClose, onOpenRule }: AdvicePa
           <p>{advice.alternative.whyWorse}</p>
         </>
       )}
+      {report && <ReportButton text={report} />}
     </SlideOver>
   );
 }
