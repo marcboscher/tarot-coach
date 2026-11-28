@@ -107,8 +107,12 @@ const RISK: Record<string, string> = {
 const CONTROLS_NEEDED = [3, 3, 2, 1];
 /** Points per missing suit control (BID-07). */
 const CONTROL_PENALTY = 2;
-/** BID-02 (priseAggression): how far below the Garde threshold a hand still bids Garde. */
-const GARDE_REACH = 11;
+/**
+ * BID-02 (priseAggression): how far below the Garde threshold a hand still bids Garde. Tuned in self-play
+ * (scripts/tune.mjs, 5 000 deals): at 11, Gardes were half the contracts and the Garde taker won under 50%;
+ * at 7 the Garde wins about 58% for a quarter of the contracts.
+ */
+const GARDE_REACH = 7;
 const signed = (n: number): string => (n > 0 ? `+${n}` : `−${-n}`);
 
 export function bidAdvice(info: InfoSet): BidAdvice {

@@ -102,6 +102,15 @@ describe('bidAdvice', () => {
     expect(row(a, 'prise').reasons.find((r) => r.id === 'BID-02')!.text).toMatch(/la Garde est conseillée/);
   });
 
+  it('BID-02 reaches 7 points below the Garde threshold (tuned in self-play): 49 bids Garde, 48 stays a Prise', () => {
+    const at49 = NEAR_GARDE.map((c) => (c === 'S13' ? 'S11' : c));
+    const at48 = NEAR_GARDE.map((c) => (c === 'S13' ? 'S03' : c));
+    expect(handPoints(at49).total).toBe(49);
+    expect(handPoints(at48).total).toBe(48);
+    expect(bidAdvice(info(at49)).recommended).toBe('garde');
+    expect(bidAdvice(info(at48)).recommended).toBe('prise');
+  });
+
   it('BID-02 counts penalties but not bonuses: a 40-point hand last to speak stays a Prise', () => {
     // 7 small trumps (one big), long ♠, last after three passes: BID-15 and BID-17 bonuses do not open BID-02.
     const hand = ['T16', 'T12', 'T10', 'T08', 'T06', 'T04', 'T03', 'EX', 'S14', 'S09', 'S07', 'S05', 'S03', 'H13', 'D12', 'D06', 'C11', 'C05'];
