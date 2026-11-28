@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'preact/hooks';
-import { isDealOver } from '../app/controller';
+import { isDealOver, isHumanTurn } from '../app/controller';
 import { type Settings as SettingsData, loadSettings, saveSettings } from '../app/settings';
-import { handPlan } from '../coach/coach';
+import { type Advice, advise, explainMove, handPlan } from '../coach/coach';
+import type { CardId } from '../engine/cards';
+import type { GameState } from '../engine/game';
 import { contractLabel } from '../engine/scoring';
 import { infoSet } from '../knowledge/infoset';
 import type { RuleId } from '../rules/rulebook';
 import { About } from './About';
-import { CoachPanel } from './CoachPanel';
+import { AdvicePanel, CoachPanel } from './CoachPanel';
 import { DealSummary } from './DealSummary';
 import { Modal } from './Modal';
 import { Rulebook } from './Rulebook';
 import { ScoreSheet } from './ScoreSheet';
 import { Settings } from './Settings';
 import { CardsPopover, type ShownCards, Table } from './Table';
+import { ExplainPopover } from './TrickArea';
 import { useDialog } from './useDialog';
 import { SEAT_NAMES, signed } from './format';
 import { REDEAL_STUCK_TEXT, REDEAL_TEXT, useMatch } from './useMatch';
@@ -26,8 +29,13 @@ export function App() {
   const [menu, setMenu] = useState(false);
   const [shown, setShown] = useState<ShownCards | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
+  /** The last "Conseil" and the state it was given for (its cards glow while that decision is pending). */
+  const [advice, setAdvice] = useState<{ state: GameState; advice: Advice } | null>(null);
+  const [adviceOpen, setAdviceOpen] = useState(false);
+  const [explain, setExplain] = useState<{ trickIndex: number; seat: number } | null>(null);
 
-  const game = useMatch(settings.aiSpeedMs, rules !== null || overlay !== null || menu || shown !== null || planOpen);
+  const paused = rules !== null || overlay !== null || menu || shown !== null || planOpen || adviceOpen || explain !== null;
+  const game = useMatch(settings.aiSpeedMs, paused);
   const { match, hold } = game;
   const s = match.current;
   const dealKey = `${match.deals.length}-${s.seed}`;
@@ -52,6 +60,15 @@ export function App() {
   const banner = over === 'redeal' && s.redealReason ? (game.redealStuck ? REDEAL_STUCK_TEXT : REDEAL_TEXT[s.redealReason]) : null;
   const showSummary = over === 'done' && !hold;
 
+  const canAdvise = isHumanTurn(match) && !hold && !game.chienPending && DECISION_PHASES.has(s.phase);
+  const openAdvice = () => {
+    setAdvice({ state: s, advice: advise(infoSet(s, 0)) });
+    setAdviceOpen(true);
+  };
+  const current = advice && advice.state === s ? advice.advice : null;
+  const advised = current ? advisedCards(current) : undefined;
+  const explained = explain && s.tricks[explain.trickIndex]?.cards.some((p) => p.seat === explain.seat) ? explainMove(s, explain.trickIndex, explain.seat) : null;
+
   return (
     <div class="app">
       <header class="topbar">
@@ -71,7 +88,7 @@ export function App() {
           <button type="button" class="btn btn--bar" onClick={() => openRule(null)}>
             Règles
           </button>
-          <button type="button" class="btn btn--bar" disabled title="Bientôt disponible">
+          <button type="button" class="btn btn--bar" disabled={!canAdvise} onClick={openAdvice}>
             Conseil
           </button>
           <div class="menu">
@@ -113,6 +130,8 @@ export function App() {
           chienPending={game.chienPending}
           onAckChien={game.ackChien}
           onShowCards={setShown}
+          advised={advised}
+          onExplain={(trickIndex, seat) => setExplain({ trickIndex, seat })}
         />
       </main>
 
@@ -135,6 +154,10 @@ export function App() {
           showIndex={settings.showIndex}
         />
       )}
+      {adviceOpen && current && (
+        <AdvicePanel advice={current} showIndex={settings.showIndex} onClose={() => setAdviceOpen(false)} onOpenRule={openRule} />
+      )}
+      {explained && <ExplainPopover explanation={explained} onOpenRule={openRule} onClose={() => setExplain(null)} />}
       {planOpen && planAvailable && <CoachPanel plan={handPlan(infoSet(s, 0))} onClose={() => setPlanOpen(false)} onOpenRule={openRule} />}
       {overlay === 'scores' && <ScoreSheet match={match} onClose={() => setOverlay(null)} />}
       {overlay === 'settings' && <Settings settings={settings} onChange={changeSettings} onClose={() => setOverlay(null)} />}
@@ -167,6 +190,16 @@ export function App() {
       {rules && <Rulebook focus={rules.focus} onClose={() => setRules(null)} />}
     </div>
   );
+}
+
+const DECISION_PHASES = new Set<GameState['phase']>(['bidding', 'ecart', 'announce', 'play']);
+
+/** Cards that glow in the hand: the recommended card or écart. */
+function advisedCards(a: Advice): ReadonlySet<CardId> | undefined {
+  const r = a.recommended;
+  if (r.type === 'play') return new Set([r.card]);
+  if (r.type === 'ecart') return new Set(r.cards);
+  return undefined;
 }
 
 type MenuItem = [label: string, run: () => void, disabled?: boolean];

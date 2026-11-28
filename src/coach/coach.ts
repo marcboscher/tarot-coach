@@ -8,6 +8,8 @@ import { BID02_POLICY, CHIEN_TEXT, PASSE_TEXT, stakeText } from './phrases';
 // The coach's entry points. Both read only the InfoSet of the coached seat.
 
 export { type HandPlan, handPlan } from '../strategy/plans';
+export { type Advice, advise } from './advise';
+export { type MoveExplanation, explainMove } from './explain';
 
 export interface GuideAdjustment {
   id: string;

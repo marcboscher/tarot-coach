@@ -20,6 +20,8 @@ export interface HandProps {
   onToggle?: (card: CardId) => void;
   /** Cards to mark (e.g. the chien cards just taken into the hand). */
   marked?: ReadonlySet<CardId>;
+  /** The coach's recommended card(s): they glow (not a selection). */
+  advised?: ReadonlySet<CardId>;
   onOpenRule: (id: RuleId) => void;
   showIndex: ShowIndex;
 }
@@ -61,7 +63,7 @@ function useViewport(ref: { current: HTMLElement | null }): { width: number; vw:
   return size;
 }
 
-export function Hand({ cards, trick, onPlay, forbidden, selected, onToggle, marked, onOpenRule, showIndex }: HandProps) {
+export function Hand({ cards, trick, onPlay, forbidden, selected, onToggle, marked, advised, onOpenRule, showIndex }: HandProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { width, vw, vh } = useViewport(ref);
   const [explain, setExplain] = useState<Forbidden | null>(null);
@@ -94,7 +96,7 @@ export function Hand({ cards, trick, onPlay, forbidden, selected, onToggle, mark
             return (
               <div
                 key={c}
-                class={`hand__slot${marked?.has(c) ? ' hand__slot--marked' : ''}`}
+                class={`hand__slot${marked?.has(c) ? ' hand__slot--marked' : ''}${advised?.has(c) ? ' hand__slot--advised' : ''}`}
                 style={{ marginLeft: i === 0 ? 0 : `${step - cardW}px`, transform: `translateY(${lift}px) rotate(${tilt}deg)` }}
               >
                 <CardView

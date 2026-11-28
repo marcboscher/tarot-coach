@@ -1,5 +1,6 @@
 import { type Action, type GameState, IllegalAction, apply, newDeal, pendingActor } from '../engine/game';
 import { makeRng } from '../engine/rng';
+import { advise } from '../coach/advise';
 import { infoSet } from '../knowledge/infoset';
 import { decide } from '../strategy/decide';
 import { HUMAN_SEAT, type Match, dealSeed, hashInts } from './match';
@@ -40,13 +41,14 @@ function computerRng(m: Match, seat: number): () => number {
 export function humanAct(m: Match, a: Action): Match {
   if (a.seat !== HUMAN_SEAT) throw new IllegalAction("Ce n'est pas votre place.");
   const next = apply(m.current, a); // validates before anything is recorded
+  const coach = advise(infoSet(m.current, HUMAN_SEAT)); // the coach's view at that moment, silently
   return {
     ...m,
     current: next,
     snapshots: [...m.snapshots, m.current],
     decisions: [
       ...m.decisions,
-      { dealIndex: m.deals.length, phase: m.current.phase, humanAction: a, coachAction: a, coachReasons: [], undone: false },
+      { dealIndex: m.deals.length, phase: m.current.phase, humanAction: a, coachAction: coach.recommended, coachReasons: coach.why, undone: false },
     ],
   };
 }

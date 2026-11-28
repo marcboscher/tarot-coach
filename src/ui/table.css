@@ -564,6 +564,10 @@ h3 {
   color: var(--ink);
   font: 700 12px/1.4 var(--font-body);
 }
+/* The coach's recommended card(s), after "Conseil". */
+.hand__slot--advised .card {
+  box-shadow: 0 0 0 3px var(--gilt), 0 0 16px 6px rgba(240, 200, 110, 0.75);
+}
 @media (hover: hover) {
   .hand--active .card--tappable:not(.card--dimmed):not(.card--selected):hover {
     transform: translateY(-7%);
@@ -1180,4 +1184,37 @@ h3 {
   .backs--vertical .backs__card + .backs__card {
     margin-top: -50px;
   }
+}
+
+/* ---------- Conseil ---------- */
+.advice__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.advice__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.advice__section {
+  margin: 14px 0 2px;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gilt-dark);
+}
+.advice__list {
+  margin: 4px 0;
+  padding-left: 1.2em;
+}
+.advice__list li {
+  margin: 6px 0;
+}
+.trick__slot .card--tappable {
+  cursor: help;
 }

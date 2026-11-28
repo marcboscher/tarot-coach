@@ -14,6 +14,8 @@ export interface EcartPanelProps {
   onEcart: (cards: CardId[]) => void;
   onOpenRule: (id: RuleId) => void;
   showIndex: ShowIndex;
+  /** The coach's suggested écart, glowing in the hand. */
+  advised?: ReadonlySet<CardId>;
 }
 
 const TRUMP_NOT_NEEDED: Forbidden = {
@@ -22,7 +24,7 @@ const TRUMP_NOT_NEEDED: Forbidden = {
 };
 
 /** The taker builds the 6-card écart: the hand in selection mode, with each forbidden card explained. */
-export function EcartPanel({ hand, chien, onEcart, onOpenRule, showIndex }: EcartPanelProps) {
+export function EcartPanel({ hand, chien, onEcart, onOpenRule, showIndex, advised }: EcartPanelProps) {
   const [selected, setSelected] = useState<ReadonlySet<CardId>>(new Set());
   const [note, setNote] = useState<string | null>(null);
 
@@ -78,6 +80,7 @@ export function EcartPanel({ hand, chien, onEcart, onOpenRule, showIndex }: Ecar
         selected={selected}
         onToggle={toggle}
         marked={chien ? new Set(chien) : undefined}
+        advised={advised}
         onOpenRule={onOpenRule}
         showIndex={showIndex}
       />

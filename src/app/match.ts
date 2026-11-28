@@ -18,7 +18,7 @@ export interface DecisionRecord {
   dealIndex: number;
   phase: Phase;
   humanAction: Action;
-  /** Placeholder (= humanAction) until the coach fills it in (Task 21). */
+  /** The coach's recommendation at that moment (`advise`), recorded silently. */
   coachAction: Action;
   coachReasons: Reason[];
   undone: boolean;

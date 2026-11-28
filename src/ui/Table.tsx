@@ -34,6 +34,10 @@ export interface TableProps {
   chienPending: boolean;
   onAckChien: () => void;
   onShowCards: (x: ShownCards) => void;
+  /** The coach's recommended card(s) for the current decision: they glow in the hand. */
+  advised?: ReadonlySet<CardId>;
+  /** Tap on a card a computer seat played in the trick shown. */
+  onExplain?: (trickIndex: number, seat: number) => void;
 }
 
 const chienRevealed = (s: GameState) => s.phase === 'ecart' && (s.contract === 'prise' || s.contract === 'garde');
@@ -143,7 +147,7 @@ function Backs({ count, vertical }: { count: number; vertical?: boolean }) {
 }
 
 export function Table(props: TableProps) {
-  const { match, hold, banner, showIndex, bidGuide, onAct, onOpenRule, onCollect, onBannerTap, chienPending, onAckChien } = props;
+  const { match, hold, banner, showIndex, bidGuide, onAct, onOpenRule, onCollect, onBannerTap, chienPending, onAckChien, advised, onExplain } = props;
   const setShown = props.onShowCards;
   const s = match.current;
   const turn = pendingActor(s);
@@ -151,6 +155,7 @@ export function Table(props: TableProps) {
 
   const heldTrick = hold ? s.tricks[hold.index] : null;
   const trick = heldTrick ?? (s.phase === 'play' ? s.tricks[s.tricks.length - 1] : null);
+  const trickIndex = hold ? hold.index : s.tricks.length - 1;
 
   const hand = s.hands[0];
   let bottom;
@@ -171,6 +176,7 @@ export function Table(props: TableProps) {
         onEcart={(cards) => onAct({ type: 'ecart', seat: 0, cards })}
         onOpenRule={onOpenRule}
         showIndex={showIndex}
+        advised={advised}
       />
     );
   } else if (mine && s.phase === 'announce') {
@@ -197,6 +203,7 @@ export function Table(props: TableProps) {
         cards={hand}
         trick={s.tricks[s.tricks.length - 1].cards}
         onPlay={(card) => onAct({ type: 'play', seat: 0, card })}
+        advised={advised}
         onOpenRule={onOpenRule}
         showIndex={showIndex}
       />
@@ -240,6 +247,7 @@ export function Table(props: TableProps) {
               }
               showIndex={showIndex}
               onTap={onCollect}
+              onCardTap={trick && onExplain ? (seat) => onExplain(trickIndex, seat) : undefined}
             />
           )}
           {chienPending && !banner && (
