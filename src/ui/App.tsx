@@ -113,7 +113,7 @@ export function App() {
     <div class="app">
       <header class="topbar">
         <div class="topbar__brand">
-          <img class="topbar__logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={30} height={30} />
+          <img class="topbar__logo" src={`${import.meta.env.BASE_URL}icons/brand-96.png`} alt="" width={30} height={30} />
           <span class="topbar__name">Tarot Coach</span>
         </div>
         <div class="topbar__info">

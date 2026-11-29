@@ -34,9 +34,35 @@ for (const { file, size, cardFraction } of ICONS) {
   console.log('wrote', file);
 }
 
-// Browser-tab icons: rendered from the simple vector favicon (the card art is unreadable at 16–32 px).
-const FAVICON = join(ROOT, 'public', 'favicon.svg');
-for (const size of [16, 32, 48]) {
-  await sharp(FAVICON, { density: 384 }).resize(size, size).png().toFile(join(OUT, `favicon-${size}.png`));
-  console.log('wrote', `favicon-${size}.png`);
+// Browser-tab and header icons: the Excuse's head and shoulders, wearing the coach's mortarboard
+// (black board, gold tassel) over his red cap. Rounded square with a thin gilt edge.
+const CROP = { left: 70, top: 30, width: 340, height: 340 }; // in EX.webp (480×850)
+const HEAD_HAT = `<svg width="340" height="340" viewBox="0 0 340 340"><g transform="rotate(-8 150 70)">
+  <path d="M88 92 Q150 128 212 92 L212 70 Q150 104 88 70 Z" fill="#1d1a1c" stroke="#000" stroke-width="2"/>
+  <path d="M150 22 L262 64 L150 106 L38 64 Z" fill="#26222a" stroke="#0d0b0d" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M150 30 L246 64 L150 98 L54 64 Z" fill="none" stroke="#4a4450" stroke-width="2"/>
+  <circle cx="150" cy="64" r="6" fill="#c79a45"/>
+  <path d="M150 64 Q205 70 236 80 L240 128" fill="none" stroke="#c79a45" stroke-width="5" stroke-linecap="round"/>
+  <path d="M232 126 h16 l-3 22 h-10 z" fill="#c79a45" stroke="#8f6a22" stroke-width="2"/>
+</g></svg>`;
+const EXCUSE_ICONS = [
+  { file: 'favicon-16.png', size: 16 },
+  { file: 'favicon-32.png', size: 32 },
+  { file: 'favicon-48.png', size: 48 },
+  { file: 'brand-96.png', size: 96 }, // header logo (30 px on screen, sharp on 3× displays)
+];
+for (const { file, size } of EXCUSE_ICONS) {
+  const r = Math.round(size * 0.2);
+  const hat = await sharp(Buffer.from(HEAD_HAT)).resize(size, size).png().toBuffer();
+  const mask = Buffer.from(`<svg width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${r}" fill="#fff"/></svg>`);
+  const edge = Buffer.from(
+    `<svg width="${size}" height="${size}"><rect x="0.5" y="0.5" width="${size - 1}" height="${size - 1}" rx="${r}" fill="none" stroke="#8f6a22" stroke-width="${Math.max(1, size / 32)}"/></svg>`,
+  );
+  await sharp(CARD)
+    .extract(CROP)
+    .resize(size, size)
+    .composite([{ input: hat }, { input: mask, blend: 'dest-in' }, { input: edge }])
+    .png()
+    .toFile(join(OUT, file));
+  console.log('wrote', file);
 }
