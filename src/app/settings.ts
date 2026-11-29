@@ -1,6 +1,5 @@
 export interface Settings {
   coachLevel: 'conseil' | 'auto';
-  bidGuide: boolean;
   liveFlags: boolean;
   showIndex: 'auto' | 'toujours' | 'jamais';
   aiSpeedMs: number;
@@ -15,7 +14,6 @@ export const SETTINGS_KEY = 'tarot-coach/settings';
 
 export const DEFAULT_SETTINGS: Settings = {
   coachLevel: 'conseil',
-  bidGuide: true,
   liveFlags: false,
   showIndex: 'auto',
   aiSpeedMs: 700,

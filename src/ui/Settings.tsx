@@ -63,10 +63,6 @@ export function Settings({ settings, onChange, onClose }: SettingsProps) {
         </div>
       </fieldset>
       <label class="check">
-        <input type="checkbox" checked={settings.bidGuide} onChange={(e) => set('bidGuide', (e.target as HTMLInputElement).checked)} />
-        Guide des enchères
-      </label>
-      <label class="check">
         <input type="checkbox" checked={settings.coachLevel === 'auto'} onChange={(e) => set('coachLevel', (e.target as HTMLInputElement).checked ? 'auto' : 'conseil')} />
         Ouvrir le plan de jeu à chaque donne
       </label>

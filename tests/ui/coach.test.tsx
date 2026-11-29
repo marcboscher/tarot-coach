@@ -37,31 +37,13 @@ describe('coach UI', () => {
     expect(screen.getByRole('dialog', { name: 'Plan de jeu' })).toBeTruthy();
   });
 
-  it('shows the bidding guide with 5 rows and their verdicts; a row opens its details', () => {
-    render(<App />);
-    const guide = screen.getByRole('region', { name: 'Guide des enchères' });
-    const rows = within(guide).getAllByRole('button').filter((b) => b.getAttribute('aria-haspopup') === 'dialog');
-    expect(rows).toHaveLength(5);
-    expect(rows.map((r) => r.textContent)).toEqual([
-      expect.stringMatching(/^Passe/),
-      expect.stringMatching(/^Petite×1/),
-      expect.stringMatching(/^Garde×2/),
-      expect.stringMatching(/^Garde Sans×4/),
-      expect.stringMatching(/^Garde Contre×6/),
-    ]);
-    for (const r of rows) expect(r.textContent).toMatch(/(Recommandé|Limite|Déconseillé|Impossible)$/);
-    fireEvent.click(rows[2]);
-    const details = screen.getByRole('dialog', { name: /^Garde ×2 : / });
-    expect(within(details).getByText(/Mise minimale : 25 × 2 = 50 points par adversaire/)).toBeTruthy();
-    expect(within(details).getByText('Le chien est montré puis vous écartez 6 cartes.')).toBeTruthy();
-    fireEvent.click(within(details).getByRole('button', { name: 'Fermer' }));
-    expect(screen.queryByRole('dialog', { name: /^Garde ×2 : / })).toBeNull();
-  });
-
-  it('the bidGuide setting turns the guide off', () => {
-    setSettings({ bidGuide: false });
+  it('no bidding guide panel: during the bid, « Conseil » gives the advised bid with its reasons', () => {
     render(<App />);
     expect(screen.getByRole('button', { name: 'Passe' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Guide des enchères' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Conseil' }));
+    const panel = screen.getByRole('dialog', { name: 'Conseil' });
+    expect(panel.textContent).toMatch(/Passe|Petite|Garde/);
+    expect(panel.textContent).toMatch(/Pourquoi/i);
   });
 });

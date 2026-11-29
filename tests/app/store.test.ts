@@ -71,7 +71,7 @@ describe('settings', () => {
   });
 
   it('defaults, and merges a stored partial over them', () => {
-    expect(loadSettings()).toEqual({ coachLevel: 'conseil', bidGuide: true, liveFlags: false, showIndex: 'auto', aiSpeedMs: 700, afterTrick: 'clic' });
+    expect(loadSettings()).toEqual({ coachLevel: 'conseil', liveFlags: false, showIndex: 'auto', aiSpeedMs: 700, afterTrick: 'clic' });
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiSpeedMs: 300, liveFlags: true }));
     expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, aiSpeedMs: 300, liveFlags: true });
   });

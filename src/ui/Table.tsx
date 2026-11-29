@@ -4,10 +4,7 @@ import { type Bid, type GameState, legalActions, pendingActor, poigneePending } 
 import type { Action } from '../engine/game';
 import { contractLabel } from '../engine/scoring';
 import type { RuleId } from '../rules/rulebook';
-import { bidGuide as buildBidGuide } from '../coach/coach';
-import { infoSet } from '../knowledge/infoset';
 import { AnnouncePanel } from './AnnouncePanel';
-import { BidGuide } from './BidGuide';
 import { BidPanel, bidLabel } from './BidPanel';
 import { CardView, type ShowIndex } from './CardView';
 import { EcartPanel } from './EcartPanel';
@@ -24,8 +21,6 @@ export interface TableProps {
   hold: TrickHold | null;
   banner: string | null;
   showIndex: ShowIndex;
-  /** Show the bidding guide while the human bids (setting). */
-  bidGuide: boolean;
   onAct: (a: Action) => void;
   onOpenRule: (id: RuleId) => void;
   onCollect: () => void;
@@ -223,7 +218,7 @@ function Backs({ count, vertical }: { count: number; vertical?: boolean }) {
 }
 
 export function Table(props: TableProps) {
-  const { match, hold, banner, showIndex, bidGuide, onAct, onOpenRule, onCollect, onBannerTap, chienPending, onAckChien, advised, onExplain, canAdvise, onAdvise, onLastTrick } =
+  const { match, hold, banner, showIndex, onAct, onOpenRule, onCollect, onBannerTap, chienPending, onAckChien, advised, onExplain, canAdvise, onAdvise, onLastTrick } =
     props;
   const setShown = props.onShowCards;
   const s = match.current;
@@ -312,8 +307,6 @@ export function Table(props: TableProps) {
             <button type="button" class="banner" onClick={onBannerTap}>
               {banner}
             </button>
-          ) : bidGuide && mine && s.phase === 'bidding' ? (
-            <BidGuide key={`guide-${s.seed}`} guide={buildBidGuide(infoSet(s, 0))} onOpenRule={onOpenRule} />
           ) : (
             <TrickArea
               cards={trick?.cards ?? []}

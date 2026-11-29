@@ -4,7 +4,8 @@ import type { CardId } from '../../src/engine/cards';
 import { type GameState, apply, newDeal } from '../../src/engine/game';
 import type { Contract } from '../../src/engine/scoring';
 import { type InfoSet, infoSet } from '../../src/knowledge/infoset';
-import { bidGuide, handPlan } from '../../src/coach/coach';
+import { handPlan } from '../../src/coach/coach';
+import { bidAdvice } from '../../src/strategy/bidding';
 import { HEURISTICS } from '../../src/strategy/heuristics';
 import '../../src/strategy/heuristics/all';
 import type { Reason } from '../../src/strategy/types';
@@ -236,33 +237,6 @@ describe('handPlan is frozen for the deal', () => {
   });
 });
 
-describe('bidGuide', () => {
-  it('has a row per bid with multiplier, chien handling, stake and verdict', () => {
-    const g = bidGuide(bidding(LONG_HEART));
-    expect(g.rows.map((r) => r.bid)).toEqual(['passe', 'prise', 'garde', 'garde_sans', 'garde_contre']);
-    const garde = g.rows[2];
-    expect(garde.mult).toBe(2);
-    expect(garde.chien).toBe('Le chien est montré puis vous écartez 6 cartes.');
-    expect(g.rows[3].chien).toBe('Le chien vous revient sans être vu.');
-    expect(g.rows[4].chien).toBe('Le chien va à la défense.');
-    expect(garde.stake).toBe('Mise minimale : 25 × 2 = 50 points par adversaire, Petit au bout : 10 × 2 = 20 points.');
-    expect(garde.vsPrevious).not.toBe('');
-    for (const r of g.rows) expect(['recommandé', 'limite', 'déconseillé', 'impossible']).toContain(r.verdict);
-  });
-
-  it('shows BID-02 as a policy note, not as points', () => {
-    // 52 points, close to Garde.
-    const near = ['T21', 'T15', 'T12', 'T09', 'T05', 'T02', 'EX', 'S14', 'S13', 'S10', 'S06', 'S04', 'H14', 'H03', 'D02', 'D05', 'C03', 'C07'];
-    const garde = bidGuide(bidding(near)).rows[2];
-    expect(garde.policyNote).toBe('Conseil : préférez la Garde quand vous êtes proche du seuil (règle discutée).');
-    expect(garde.adjustments.some((a) => a.id === 'BID-02')).toBe(false);
-    expect(garde.counted).toBe(garde.score + garde.adjustments.reduce((s, a) => s + a.points, 0));
-    expect(garde.counted).toBeLessThan(garde.threshold);
-    expect(garde.reasons.some((r) => r.id === 'BID-02')).toBe(false);
-    expect(bidGuide(bidding(LONG_HEART)).rows[1].policyNote).toBeNull();
-  });
-});
-
 describe('coach reason ids exist in the knowledge base', () => {
   it('parses the KB', () => {
     expect(KB_IDS.has('BID-01')).toBe(true);
@@ -271,7 +245,7 @@ describe('coach reason ids exist in the knowledge base', () => {
     expect(KB_IDS.has('MIS-02')).toBe(true);
   });
 
-  it('every numbered id from handPlan, bidGuide and the heuristic registry is in the KB', () => {
+  it('every numbered id from handPlan, bidAdvice and the heuristic registry is in the KB', () => {
     const hands = [PETIT4, THREE_BOUTS, LONG_HEART, DEF_HAND, STRONG, WEAK];
     const reasons: Reason[] = [];
     const infos: InfoSet[] = [];
@@ -283,7 +257,7 @@ describe('coach reason ids exist in the knowledge base', () => {
       const p = handPlan(info);
       expect(KB_IDS.has(p.profile)).toBe(true);
       reasons.push(...p.reasons);
-      if (info.phase === 'bidding') for (const r of bidGuide(info).rows) reasons.push(...r.reasons, ...r.adjustments.map((a) => ({ id: a.id }) as Reason));
+      if (info.phase === 'bidding') for (const o of bidAdvice(info).options) reasons.push(...o.reasons, ...o.adjustments);
     }
     const ids = new Set([...reasons.map((r) => r.id), ...HEURISTICS.map((h) => h.id)]);
     const numbered = [...ids].filter((id) => /^[A-Z]{2,4}-\d{2}$/.test(id));
@@ -301,7 +275,7 @@ describe('hidden information', () => {
     return { ...s, hands: s.hands.map((h, i) => (i === 1 || i === 2 ? swap(h) : h)) };
   }
 
-  it('handPlan and bidGuide only read the InfoSet', () => {
+  it('handPlan and bidAdvice only read the InfoSet', () => {
     let seed = 7;
     let s = newDeal(seed, 3);
     while (s.phase === 'redeal') s = newDeal(++seed, 3);
@@ -309,7 +283,7 @@ describe('hidden information', () => {
       const st2 = swapOpponents(st);
       expect(st2.hands[1]).not.toEqual(st.hands[1]);
       expect(handPlan(infoSet(st2, 0))).toEqual(handPlan(infoSet(st, 0)));
-      if (st.phase === 'bidding') expect(bidGuide(infoSet(st2, 0))).toEqual(bidGuide(infoSet(st, 0)));
+      if (st.phase === 'bidding') expect(bidAdvice(infoSet(st2, 0))).toEqual(bidAdvice(infoSet(st, 0)));
     };
     checkAt(s);
     // Seat 1 takes a Garde Sans (the chien stays hidden), the others pass: seat 0 defends.

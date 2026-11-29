@@ -2,7 +2,9 @@
 
 Jeu de tarot à 4 joueurs (règles FFT) contre l'ordinateur, avec un coach qui aide à progresser. Fonctionne entièrement hors ligne, sans serveur.
 
-*English: a 4-player French Tarot game (FFT rules) against the computer, with a built-in coach. Installable as an offline PWA.*
+**Pour qui ?** Pour les joueurs qui connaissent déjà les règles de base du tarot et veulent mieux jouer : le coach explique la stratégie (enchères, écart, jeu de la carte, défense), pas les règles. Les règles complètes restent consultables dans l'application.
+
+*English: a 4-player French Tarot game (FFT rules) against the computer, with a built-in coach. Made for players who already know the basic rules and want to improve their play. Installable as an offline PWA.*
 
 ## Jouer
 
@@ -14,7 +16,7 @@ Une nouvelle partie démarre automatiquement. Touchez une carte pour la jouer ; 
 
 Le coach :
 
-- **Plan de jeu** : à chaque donne, le profil de votre main et la conduite à tenir ; le **Guide des enchères** aide à choisir son enchère.
+- **Plan de jeu** : à chaque donne, le profil de votre main et la conduite à tenir.
 - **Conseil** (à côté de votre main) : le coup conseillé maintenant, avec ses raisons et ce que le coach a retenu du jeu (atouts, Rois, oudlers, couleurs ouvertes, points).
 - **Dernier pli** : revoir le pli qui vient d'être ramassé ; un pli terminé reste sur la table jusqu'à « Continuer » (ou Espace / Entrée).
 - Touchez une carte jouée par l'ordinateur sur la table pour l'**explication du coup** ; en fin de donne, la **revue** reprend vos décisions contraires au conseil.

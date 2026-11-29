@@ -10,6 +10,11 @@ export function About({ onClose }: { onClose: () => void }) {
         <strong>Tarot Coach</strong> : le Tarot à quatre joueurs pour s'entraîner seul contre l'ordinateur, entièrement hors
         ligne.
       </p>
+      <p>
+        Il s'adresse aux joueurs qui connaissent déjà les règles de base et veulent progresser : le coach explique la
+        stratégie (enchères, écart, jeu de la carte, défense), pas les règles. Les règles complètes restent disponibles
+        dans « Règles ».
+      </p>
       <h3>Cartes</h3>
       <p>
         Tarot nouveau de B.-P. Grimaud (1898). Numérisation de la Bibliothèque nationale de France (Gallica,

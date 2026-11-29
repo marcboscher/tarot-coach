@@ -164,7 +164,6 @@ export function App() {
           hold={hold}
           banner={banner}
           showIndex={settings.showIndex}
-          bidGuide={settings.bidGuide}
           onAct={game.act}
           onOpenRule={openRule}
           onCollect={game.collectTrick}
