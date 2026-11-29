@@ -135,7 +135,7 @@ describe('App', () => {
     await act(() => void vi.advanceTimersByTime(10_000));
     expect(load()!.current.phase).toBe('ecart');
     expect(button('Continuer')).toBeTruthy();
-    expect(screen.getByText('Touchez « Continuer » pour poursuivre.')).toBeTruthy();
+    expect(screen.getByText('Touchez la flèche (ou Espace) pour poursuivre.')).toBeTruthy();
   });
 
   it('dialogs and the menu take focus and close on Escape', () => {

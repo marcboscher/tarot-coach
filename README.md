@@ -38,10 +38,10 @@ Le déploiement sur GitHub Pages est automatique à chaque push sur `main` (`.gi
 
 - Cartes : B.-P. Grimaud, 1898, Bibliothèque nationale de France — Gallica (ark:/12148/btv1b10510159t), via Wikimedia Commons, domaine public.
 - Règles d'après le règlement officiel de la FFT, reformulées.
-- Police : Cormorant Garamond, SIL Open Font License.
+- Polices : Playfair Display et EB Garamond, SIL Open Font License.
 
 ## Licence
 
-© 2026 Marc Boscher. Le code est sous licence [MIT](LICENSE). Les images des cartes (domaine public) et la police (OFL) gardent leur propre licence.
+© 2026 Marc Boscher. Le code est sous licence [MIT](LICENSE). Les images des cartes (domaine public) et les polices (OFL) gardent leur propre licence.
 
-*English: code © 2026 Marc Boscher, MIT-licensed; card images are public domain and the font is under the OFL.*
+*English: code © 2026 Marc Boscher, MIT-licensed; card images are public domain and the fonts are under the OFL.*

@@ -54,40 +54,16 @@
 }
 
 /*
- * Type pairings, switchable for review with ?font=a|b|c (see fontChoice.ts). All bundled (@fontsource, OFL).
- * --fsa-*: font-size-adjust, so that a face with a tall x-height keeps the sizes the layout was drawn for.
+ * Typography: Playfair Display for titles, EB Garamond for text — a true book face, legible at small sizes on a tablet.
+ * Both bundled (@fontsource, OFL). --fsa-*: font-size-adjust, so the display face keeps the sizes the layout was drawn for.
  */
-/* b (default): Playfair Display titles, EB Garamond text — a true book face: legible at small sizes on a tablet. */
-:root,
-:root[data-font='b'] {
+:root {
   --font-display: 'Playfair Display', 'EB Garamond', Georgia, 'Times New Roman', serif;
   --font-ui: 'EB Garamond', Georgia, 'Times New Roman', serif;
   --display-weight: 700;
   --display-tracking: 0;
   --fsa-display: 0.45;
   --fsa-ui: none;
-}
-/* a: Cormorant Garamond everywhere (the look before this proposal). */
-:root[data-font='a'] {
-  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --font-ui: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --display-weight: 700;
-  --display-tracking: 0;
-  --fsa-display: none;
-  --fsa-ui: none;
-}
-/* c: IM Fell English titles (an old printer's face, one weight), Libre Baskerville text (wide, sturdy). */
-:root[data-font='c'] {
-  --font-display: 'IM Fell English', 'Libre Baskerville', Georgia, 'Times New Roman', serif;
-  --font-ui: 'Libre Baskerville', Georgia, 'Times New Roman', serif;
-  --display-weight: 400;
-  --display-tracking: 0.01em;
-  --fsa-display: 0.47;
-  --fsa-ui: 0.47;
-}
-/* The `font` shorthand resets font-size-adjust: for this wide face, put it back everywhere but on the system-font pills. */
-:root[data-font='c'] *:not(.card__index):not(kbd):not(.plate__dealer) {
-  font-size-adjust: 0.47 !important;
 }
 
 .card {

@@ -125,7 +125,7 @@ const chienRevealed = (s: GameState) => s.phase === 'ecart' && (s.contract === '
 
 function status(s: GameState, turn: number | null, chienPending: boolean): string {
   if (turn === null) return '';
-  if (chienPending) return 'Touchez « Continuer » pour poursuivre.';
+  if (chienPending) return 'Touchez la flèche (ou Espace) pour poursuivre.';
   const name = SEAT_NAMES[turn];
   switch (s.phase) {
     case 'bidding':

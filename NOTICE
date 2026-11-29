@@ -3,6 +3,5 @@ Third-party content in this repository is NOT covered by the license above:
 - Card images (public/cards/): scans of the 1898 B.-P. Grimaud "Tarot nouveau",
   Bibliothèque nationale de France (Gallica, ark:/12148/btv1b10510159t), via
   Wikimedia Commons — public domain.
-- Fonts, bundled via @fontsource packages, all under the SIL Open Font License 1.1:
-  Playfair Display, EB Garamond, Cormorant Garamond, Libre Baskerville, IM Fell English
-  (several pairings are bundled while the typography is under review: ?font=a|b|c).
+- Fonts, bundled via @fontsource packages, under the SIL Open Font License 1.1:
+  Playfair Display and EB Garamond.
