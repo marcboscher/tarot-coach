@@ -773,6 +773,14 @@ h3 {
   width: 56px;
   height: 56px;
 }
+/* An invisible copy of the button holds its room, in every layout, while the chien stays after « Continuer ». */
+.center__continue-room {
+  display: contents;
+  visibility: hidden;
+}
+.center__continue-room .iconbtn {
+  animation: none;
+}
 .center__continue .iconbtn {
   animation: token-in 220ms ease-out;
 }

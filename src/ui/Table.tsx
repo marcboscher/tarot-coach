@@ -319,6 +319,9 @@ export function Table(props: TableProps) {
     bottom = <Hand cards={hand} onOpenRule={onOpenRule} showIndex={showIndex} dealId={dealId} />;
   }
 
+  /** A computer took Prise/Garde: its chien sits in the centre, under a caption and (until acknowledged) « Continuer ». */
+  const othersChien = chienRevealed(s) && s.taker !== null && s.taker !== 0;
+
   return (
     <div class="rail">
       <div class="felt">
@@ -346,7 +349,7 @@ export function Table(props: TableProps) {
               sweeping={!!hold?.sweeping}
               chien={chienRevealed(s) ? s.chien : null}
               chienLabel={
-                chienPending && s.contract && s.taker !== null
+                othersChien && s.contract && s.taker !== null
                   ? `${SEAT_NAMES[s.taker]} prend (${contractLabel(s.contract)}) : voici le chien.`
                   : undefined
               }
@@ -367,6 +370,12 @@ export function Table(props: TableProps) {
               icon={<ContinueIcon size="26px" />}
               onClick={chienPending ? onAckChien : onCollect}
             />
+          )}
+          {/* After "Continuer" the chien stays until the taker's écart: keep the button's room so it does not slide down. */}
+          {othersChien && !chienPending && !banner && (
+            <div class="center__continue-room" aria-hidden="true">
+              <IconButton class="center__continue center__continue--flow" label={SHORTCUTS.continuer.label} hint="" icon={<ContinueIcon size="26px" />} disabled />
+            </div>
           )}
           <p class="center__status" aria-live="polite">
             {heldTrick && heldTrick.winner !== null ? `Pli pour ${heldTrick.winner === 0 ? 'vous' : SEAT_NAMES[heldTrick.winner]}.` : status(s, turn, chienPending)}

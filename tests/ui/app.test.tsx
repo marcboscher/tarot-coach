@@ -115,8 +115,13 @@ describe('App', () => {
     expect(document.querySelectorAll('.chien .card')).toHaveLength(6);
 
     fireEvent.click(button('Continuer')!);
+    // The chien stays until the taker's écart, and the button's room with it (hidden), so the cards do not slide down.
+    expect(button('Continuer')).toBeNull();
+    expect(document.querySelector('.center__continue-room[aria-hidden="true"] .center__continue')).toBeTruthy();
+    expect(document.querySelectorAll('.chien .card')).toHaveLength(6);
     await act(() => void vi.advanceTimersByTime(1000));
     expect(load()!.current.phase).not.toBe('ecart');
+    expect(document.querySelector('.center__continue-room')).toBeNull();
     for (let i = 0; i < 40 && load()!.current.phase !== 'play'; i++) await act(() => void vi.advanceTimersByTime(1000));
     expect(load()!.current.phase).toBe('play');
     fireEvent.click(button('Chien')!);
