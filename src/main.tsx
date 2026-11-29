@@ -10,8 +10,14 @@ import './ui/dialogs.css';
 import './ui/coach.css';
 import { render } from 'preact';
 import { App } from './ui/App';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { registerSW } from 'virtual:pwa-register';
 
-render(<App />, document.getElementById('app')!);
+render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>,
+  document.getElementById('app')!,
+);
 
 registerSW({ immediate: true });
