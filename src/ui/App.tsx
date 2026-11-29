@@ -12,14 +12,14 @@ import { contractLabel } from '../engine/scoring';
 import { infoSet } from '../knowledge/infoset';
 import type { RuleId } from '../rules/rulebook';
 import { About } from './About';
-import { PlanIcon } from './CoachIcon';
 import { AdvicePanel, CoachPanel } from './CoachPanel';
 import { DealSummary } from './DealSummary';
 import { Modal } from './Modal';
 import { Rulebook } from './Rulebook';
 import { ScoreSheet } from './ScoreSheet';
 import { Settings } from './Settings';
-import { CardsPopover, LastTrickPopover, type ShownCards, Table } from './Table';
+import { useShortcuts } from './shortcuts';
+import { CardsPopover, LastTrickPopover, type ShownCards, Table, canShowLastTrick } from './Table';
 import { ExplainPopover } from './TrickArea';
 import { useDialog } from './useDialog';
 import { SEAT_NAMES, signed } from './format';
@@ -87,21 +87,6 @@ export function App() {
     f();
   };
 
-  // Space or Enter collects the completed trick (when no dialog is open and focus isn't on another button).
-  const collecting = hold !== null && !hold.sweeping && !paused;
-  useEffect(() => {
-    if (!collecting) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== ' ' && e.key !== 'Enter') return;
-      const t = e.target as HTMLElement | null;
-      if (t && t !== document.body && /^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(t.tagName)) return;
-      e.preventDefault();
-      game.collectTrick();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [collecting, game.collectTrick]);
-
   const over = isDealOver(match);
   const banner = over === 'redeal' && s.redealReason ? (game.redealStuck ? REDEAL_STUCK_TEXT : REDEAL_TEXT[s.redealReason]) : null;
   const showSummary = over === 'done' && !hold;
@@ -111,6 +96,15 @@ export function App() {
     setAdvice({ state: s, advice: advise(infoSet(s, 0)) });
     setAdviceOpen(true);
   };
+  const openPlan = planAvailable ? () => setPlanOpen(true) : undefined;
+  // Keyboard: C, P, D and Space/Enter do what the icon buttons do, when those are available and no dialog is open.
+  const tableFree = !paused && !showSummary;
+  useShortcuts({
+    conseil: tableFree && canAdvise && openAdvice,
+    plan: tableFree && openPlan,
+    dernier: tableFree && canShowLastTrick(s) && (() => setLastOpen(true)),
+    continuer: tableFree && (hold && !hold.sweeping ? game.collectTrick : game.chienPending && !banner ? game.ackChien : null),
+  });
   const current = advice && advice.state === s ? advice.advice : null;
   const advised = current ? advisedCards(current) : undefined;
   const explained = explain && s.tricks[explain.trickIndex]?.cards.some((p) => p.seat === explain.seat) ? explainMove(s, explain.trickIndex, explain.seat) : null;
@@ -155,12 +149,6 @@ export function App() {
       </header>
 
       <main class="room">
-        {planAvailable && (
-          <button type="button" class="chip coach-chip" onClick={() => setPlanOpen(true)}>
-            <PlanIcon />
-            Plan de jeu
-          </button>
-        )}
         <Table
           match={match}
           hold={hold}
@@ -178,6 +166,7 @@ export function App() {
           canAdvise={canAdvise}
           onAdvise={openAdvice}
           onLastTrick={() => setLastOpen(true)}
+          onPlan={openPlan}
         />
       </main>
 

@@ -51,3 +51,56 @@ export function PlanIcon({ size = '1.15em' }: { size?: string }) {
     </svg>
   );
 }
+
+/** "Dernier pli": two stacked cards and a look-back clock (the trick just played). */
+export function LastTrickIcon({ size = '1.15em' }: { size?: string }) {
+  return (
+    <svg
+      class="coach-icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {/* Front card */}
+      <rect x="2.5" y="7.5" width="9" height="13" rx="1.5" />
+      {/* Card behind it */}
+      <path d="M6 7.5V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 15 5v3.5" />
+      {/* Look back: counter-clockwise arrow around a clock hand */}
+      <path d="M12.5 16a4.5 4.5 0 1 0 4.5-4.5c-1.3 0-2.4.5-3.2 1.3L12.5 14" stroke-width="1.6" />
+      <path d="M12.5 11v3h3" stroke-width="1.6" />
+      <path d="M17 14v2.2l1.4.9" stroke-width="1.3" />
+    </svg>
+  );
+}
+
+/** "Continuer": the trick is left behind, play moves on (a card and a forward arrow). */
+export function ContinueIcon({ size = '1.15em' }: { size?: string }) {
+  return (
+    <svg
+      class="coach-icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {/* Card left behind */}
+      <rect x="2.5" y="6" width="7" height="12" rx="1.3" stroke-width="1.4" />
+      {/* Forward */}
+      <path d="M12.5 12h9" stroke-width="2.2" />
+      <path d="M17.5 7.5 22 12l-4.5 4.5" stroke-width="2.2" />
+    </svg>
+  );
+}

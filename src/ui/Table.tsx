@@ -8,7 +8,9 @@ import { AnnouncePanel } from './AnnouncePanel';
 import { BidPanel, bidLabel } from './BidPanel';
 import { CardView, type ShowIndex } from './CardView';
 import { EcartPanel } from './EcartPanel';
-import { CoachIcon } from './CoachIcon';
+import { CoachIcon, ContinueIcon, LastTrickIcon, PlanIcon } from './CoachIcon';
+import { IconButton } from './IconButton';
+import { SHORTCUTS } from './shortcuts';
 import { Hand } from './Hand';
 import { SEAT_POS, TrickArea } from './TrickArea';
 import type { TrickHold } from './useMatch';
@@ -39,6 +41,13 @@ export interface TableProps {
   onAdvise?: () => void;
   /** "Dernier pli": opens the last completed trick. */
   onLastTrick?: () => void;
+  /** "Plan de jeu": opens the coach's plan for the deal (absent when there is no plan to show). */
+  onPlan?: () => void;
+}
+
+/** "Dernier pli" has something to show: a completed trick of the deal being played (or just played). */
+export function canShowLastTrick(s: GameState): boolean {
+  return lastTrickIndex(s) >= 0 && (s.phase === 'play' || s.phase === 'done');
 }
 
 /** Index of the last completed trick of the deal, or -1. */
@@ -144,13 +153,13 @@ function NamePlate({ s, seat, turn, onShow }: { s: GameState; seat: number; turn
   const poignee = s.poignees.find((p) => p.seat === seat);
   return (
     <div class={`plate plate--${SEAT_POS[seat]}${turn === seat ? ' plate--turn' : ''}${isTaker ? ' plate--taker' : ''}`}>
-      <div class="plate__name">
+      <div class="plate__name" title={SEAT_NAMES[seat]}>
         {isTaker && (
           <span class="plate__crown" aria-label="Preneur" title="Preneur">
             ♛
           </span>
         )}
-        {SEAT_NAMES[seat]}
+        <span class="plate__label">{SEAT_NAMES[seat]}</span>
         {s.dealer === seat && (
           <span class="plate__dealer" title="Donneur">
             D
@@ -208,18 +217,37 @@ export function CardsPopover({ shown, showIndex, onClose }: { shown: ShownCards;
   );
 }
 
-function Backs({ count, vertical }: { count: number; vertical?: boolean }) {
+/** Widest fan, in degrees, and the angle between two neighbouring cards when there is room. */
+const FAN_SPREAD = 50;
+const FAN_STEP = 3.4;
+
+/**
+ * An opponent's hand: a fanned arc of card backs opening towards the centre of the table.
+ * Only the number of cards is shown (public information) — never a face.
+ */
+function Backs({ count, pos }: { count: number; pos: 'top' | 'left' | 'right' }) {
+  const step = count > 1 ? Math.min(FAN_STEP, FAN_SPREAD / (count - 1)) : 0;
+  const mid = (count - 1) / 2;
   return (
-    <div class={`backs${vertical ? ' backs--vertical' : ''}`} aria-label={`${count} cartes`}>
-      {Array.from({ length: count }, (_, i) => (
-        <img key={i} class="backs__card" src={`${import.meta.env.BASE_URL}cards/back.webp`} alt="" draggable={false} />
-      ))}
+    <div class={`backs backs--${pos}`} role="img" aria-label={`${count} carte${count > 1 ? 's' : ''}`}>
+      <div class="backs__fan">
+        {Array.from({ length: count }, (_, i) => (
+          <img
+            key={i}
+            class="backs__card"
+            src={`${import.meta.env.BASE_URL}cards/back.webp`}
+            alt=""
+            draggable={false}
+            style={{ '--a': `${((i - mid) * step).toFixed(2)}deg` }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
 
 export function Table(props: TableProps) {
-  const { match, hold, banner, showIndex, onAct, onOpenRule, onCollect, onBannerTap, chienPending, onAckChien, advised, onExplain, canAdvise, onAdvise, onLastTrick } =
+  const { match, hold, banner, showIndex, onAct, onOpenRule, onCollect, onBannerTap, chienPending, onAckChien, advised, onExplain, canAdvise, onAdvise, onLastTrick, onPlan } =
     props;
   const setShown = props.onShowCards;
   const s = match.current;
@@ -292,16 +320,16 @@ export function Table(props: TableProps) {
     <div class="rail">
       <div class="felt">
         <div class="seat seat--top">
+          <Backs count={s.hands[2].length} pos="top" />
           <NamePlate s={s} seat={2} turn={turn} onShow={setShown} />
-          <Backs count={s.hands[2].length} />
         </div>
         <div class="seat seat--left">
           <NamePlate s={s} seat={3} turn={turn} onShow={setShown} />
-          <Backs count={s.hands[3].length} vertical />
+          <Backs count={s.hands[3].length} pos="left" />
         </div>
         <div class="seat seat--right">
           <NamePlate s={s} seat={1} turn={turn} onShow={setShown} />
-          <Backs count={s.hands[1].length} vertical />
+          <Backs count={s.hands[1].length} pos="right" />
         </div>
         <div class="center">
           {banner ? (
@@ -324,38 +352,63 @@ export function Table(props: TableProps) {
               onCardTap={trick && onExplain ? (seat) => onExplain(trickIndex, seat) : undefined}
             />
           )}
-          {hold && !hold.sweeping && !banner && (
-            <button type="button" class="btn btn--primary" onClick={onCollect} aria-keyshortcuts="Space Enter">
-              Continuer
-            </button>
-          )}
-          {chienPending && !banner && (
-            <button type="button" class="btn btn--primary" onClick={onAckChien}>
-              Continuer
-            </button>
+          {((hold && !hold.sweeping) || chienPending) && !banner && (
+            <IconButton
+              class={`center__continue${chienPending ? ' center__continue--flow' : ''}`}
+              primary
+              tip="side"
+              label={SHORTCUTS.continuer.label}
+              hint={chienPending ? 'Le chien a été montré : poursuivre la donne.' : SHORTCUTS.continuer.hint}
+              shortcut={SHORTCUTS.continuer.key}
+              keys={SHORTCUTS.continuer.aria}
+              icon={<ContinueIcon size="26px" />}
+              onClick={chienPending ? onAckChien : onCollect}
+            />
           )}
           <p class="center__status" aria-live="polite">
             {heldTrick && heldTrick.winner !== null ? `Pli pour ${heldTrick.winner === 0 ? 'vous' : SEAT_NAMES[heldTrick.winner]}.` : status(s, turn, chienPending)}
           </p>
         </div>
-        <div class="seat seat--bottom">
-          <div class="bottom-bar">
-            <NamePlate s={s} seat={0} turn={turn} onShow={setShown} />
-            {onAdvise && (
-              <button type="button" class="chip chip--coach" disabled={!canAdvise} onClick={onAdvise}>
-                <CoachIcon />
-                Conseil
-              </button>
-            )}
-            {onLastTrick && lastTrickIndex(s) >= 0 && (s.phase === 'play' || s.phase === 'done') && (
-              <button type="button" class="chip" onClick={onLastTrick}>
-                Dernier pli
-              </button>
-            )}
-          </div>
-          {bottom}
-        </div>
       </div>
+      {/* The player's own space, set apart from the shared table: name plate, aids, action panel and hand. */}
+      <section class="tray" aria-label="Votre jeu">
+        <NamePlate s={s} seat={0} turn={turn} onShow={setShown} />
+        <div class="tray__tools" role="group" aria-label="Aides de jeu">
+          {onAdvise && (
+            <IconButton
+              primary
+              label={SHORTCUTS.conseil.label}
+              hint={canAdvise ? SHORTCUTS.conseil.hint : 'Disponible quand c’est à vous de décider.'}
+              shortcut={SHORTCUTS.conseil.key}
+              keys={SHORTCUTS.conseil.aria}
+              icon={<CoachIcon size="24px" />}
+              disabled={!canAdvise}
+              onClick={onAdvise}
+            />
+          )}
+          <IconButton
+            label={SHORTCUTS.plan.label}
+            hint={onPlan ? SHORTCUTS.plan.hint : 'Disponible pendant la donne.'}
+            shortcut={SHORTCUTS.plan.key}
+            keys={SHORTCUTS.plan.aria}
+            icon={<PlanIcon size="24px" />}
+            disabled={!onPlan}
+            onClick={onPlan}
+          />
+          {onLastTrick && (
+            <IconButton
+              label={SHORTCUTS.dernier.label}
+              hint={canShowLastTrick(s) ? SHORTCUTS.dernier.hint : 'Disponible après le premier pli.'}
+              shortcut={SHORTCUTS.dernier.key}
+              keys={SHORTCUTS.dernier.aria}
+              icon={<LastTrickIcon size="24px" />}
+              disabled={!canShowLastTrick(s)}
+              onClick={onLastTrick}
+            />
+          )}
+        </div>
+        {bottom}
+      </section>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-/* Belle Époque table: wooden rail with a gilt line, green felt, ivory-and-gold UI. */
+/* Belle Époque table: wooden rail with a gilt line, green felt, the player's leather tray, ivory-and-gold UI. */
 
 html,
 body {
@@ -10,10 +10,12 @@ body {
 }
 body {
   font: 500 18px/1.35 var(--font-ui);
+  font-size-adjust: var(--fsa-ui);
   color: var(--ink);
   -webkit-text-size-adjust: 100%;
   touch-action: manipulation;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 *,
 *::before,
@@ -27,7 +29,9 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: var(--display-weight);
+  font-size-adjust: var(--fsa-display);
+  letter-spacing: var(--display-tracking);
   margin: 0;
 }
 
@@ -53,14 +57,16 @@ h3 {
   min-width: 44px;
   padding: 0 16px;
   border: 1px solid var(--gilt-dark);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: linear-gradient(180deg, #fbf6ea, var(--ivory-dark));
   color: var(--ink);
   font: 600 18px/1.1 var(--font-ui);
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.6) inset,
+    var(--shadow-1);
 }
 .btn:active:not(:disabled) {
   transform: translateY(1px);
@@ -74,12 +80,12 @@ h3 {
   cursor: not-allowed;
 }
 .btn--primary {
-  background: linear-gradient(180deg, #e7c47c, var(--gilt));
+  background: linear-gradient(180deg, #ecd08f, var(--gilt));
   border-color: var(--gilt-dark);
   font-weight: 700;
 }
 .btn--on {
-  background: linear-gradient(180deg, #e7c47c, var(--gilt));
+  background: linear-gradient(180deg, #ecd08f, var(--gilt));
 }
 .btn--quiet {
   background: transparent;
@@ -118,6 +124,149 @@ h3 {
   opacity: 0.7;
 }
 
+/* ---------- icon buttons and their labels ---------- */
+.tiphost {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.iconbtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--gilt-dark);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 26%, #fffaf0, var(--ivory) 45%, var(--ivory-dark) 100%);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 252, 240, 0.7),
+    inset 0 0 0 3px var(--hairline),
+    var(--shadow-2);
+  transition:
+    transform 120ms ease,
+    filter 120ms ease;
+}
+.iconbtn--primary {
+  background: radial-gradient(circle at 35% 26%, #f6e0a6, var(--gilt) 62%, #ad8233 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 240, 200, 0.45),
+    inset 0 0 0 3px rgba(120, 84, 24, 0.45),
+    var(--shadow-2);
+}
+.iconbtn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+}
+.iconbtn:focus-visible {
+  outline: 3px solid #f0cf85;
+  outline-offset: 3px;
+}
+.iconbtn:disabled {
+  background: linear-gradient(180deg, #c9b8a2, #ae9c86);
+  border-color: rgba(60, 40, 20, 0.55);
+  color: rgba(29, 26, 23, 0.42);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 252, 240, 0.25),
+    var(--shadow-1);
+  cursor: default;
+  pointer-events: none; /* the host still gets the press: it explains why the button is off */
+}
+@media (hover: hover) {
+  .iconbtn:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+}
+.tip {
+  position: absolute;
+  z-index: 35;
+  width: max-content;
+  max-width: min(250px, 72vw);
+  padding: 8px 12px 9px;
+  border: 1px solid var(--gilt-dark);
+  border-radius: var(--r-sm);
+  background: linear-gradient(180deg, #33261b, #22180f);
+  color: var(--ivory);
+  font: 500 16px/1.3 var(--font-ui);
+  text-align: left;
+  box-shadow: var(--shadow-3);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 140ms ease,
+    visibility 0s;
+}
+.tip--above-end {
+  right: 0;
+  bottom: calc(100% + 10px);
+}
+.tip--above {
+  left: 50%;
+  bottom: calc(100% + 10px);
+  translate: -50% 0;
+}
+.tip--side {
+  left: calc(100% + 12px);
+  top: 50%;
+  translate: 0 -50%;
+}
+.tip__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #f3dca4;
+}
+.tip__key {
+  flex: none;
+  padding: 3px 7px;
+  border: 1px solid rgba(243, 234, 214, 0.38);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ivory);
+  font: 600 12px/1 var(--font-body);
+  font-size-adjust: none;
+}
+.tip__hint {
+  display: block;
+  margin-top: 2px;
+}
+.tip--open,
+.iconbtn:focus-visible + .tip {
+  opacity: 1;
+  visibility: visible;
+}
+@media (hover: hover) {
+  .tiphost:hover > .tip {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 300ms;
+  }
+}
+/* No keyboard on a phone or a bare tablet: the shortcut would only be noise. */
+@media (hover: none) and (pointer: coarse) {
+  .tip__key {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip,
+  .iconbtn {
+    transition: none;
+  }
+}
+
 /* ---------- top bar ---------- */
 .topbar {
   flex: none;
@@ -126,13 +275,18 @@ h3 {
   gap: 12px;
   min-height: 54px;
   padding: 4px 12px;
-  background: linear-gradient(180deg, #f8f1e0, var(--ivory-dark));
-  border-bottom: 2px solid var(--gilt);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(180deg, #f9f3e3, var(--ivory-dark));
+  border-bottom: 1px solid var(--gilt-dark);
+  box-shadow:
+    inset 0 -3px 0 -1px var(--gilt),
+    inset 0 -4px 0 -1px rgba(255, 250, 235, 0.9),
+    inset 0 -5px 0 -1px var(--hairline),
+    0 2px 6px rgba(0, 0, 0, 0.4);
   z-index: 20;
 }
 .topbar__brand {
-  font: 700 26px/1 var(--font-display);
+  font: var(--display-weight) 26px/1 var(--font-display);
+  font-size-adjust: var(--fsa-display);
   color: var(--gilt-dark);
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -152,6 +306,8 @@ h3 {
   font-style: normal;
   font-weight: 700;
   color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .topbar__actions {
   display: flex;
@@ -188,10 +344,10 @@ h3 {
   display: flex;
   flex-direction: column;
   padding: 6px;
-  background: var(--ivory);
+  background: var(--paper);
   border: 1px solid var(--gilt);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-3);
 }
 .menu__list button {
   min-height: 48px;
@@ -212,22 +368,28 @@ h3 {
   cursor: not-allowed;
 }
 
-/* ---------- room, rail and felt ---------- */
+/* ---------- room, rail, felt and the player's tray ---------- */
 .room {
+  --room-pad: 8px;
+  --rail-pad: 12px;
+  --rail-gap: 9px;
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 8px;
+  padding: var(--room-pad);
 }
 .rail {
   flex: 1;
   min-width: 0;
   display: flex;
-  padding: 14px;
-  border-radius: 30px;
+  flex-direction: column;
+  gap: var(--rail-gap);
+  padding: var(--rail-pad);
+  border-radius: 28px;
   background:
-    repeating-linear-gradient(100deg, rgba(0, 0, 0, 0.06) 0 3px, transparent 3px 11px),
+    var(--grain-wood),
+    repeating-linear-gradient(100deg, rgba(0, 0, 0, 0.05) 0 3px, transparent 3px 11px),
     linear-gradient(160deg, var(--wood-300), var(--wood-500) 35%, var(--wood-700) 75%, var(--wood-900));
   box-shadow:
     inset 0 2px 1px rgba(255, 230, 190, 0.25),
@@ -235,120 +397,196 @@ h3 {
     0 10px 24px rgba(0, 0, 0, 0.55);
 }
 .felt {
+  /* opponents' fans: one card back, and the box a full fan takes */
+  --bw: clamp(24px, calc(1.5vw + 1.3vh), 34px);
+  --bh: calc(var(--bw) * 1.771);
+  --fan-w: calc(var(--bw) * 4.9);
+  --fan-h: calc(var(--bh) * 1.34);
+  --fan-bleed: calc(var(--fan-h) * 0.16);
   position: relative;
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 0;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
     'top top top'
-    'left center right'
-    'bottom bottom bottom';
-  border-radius: 18px;
+    'left center right';
+  border-radius: 18px 18px 12px 12px;
   overflow: hidden;
   background:
+    var(--grain),
     radial-gradient(ellipse at 50% 42%, rgba(255, 255, 220, 0.1), transparent 55%),
     radial-gradient(ellipse at 50% 45%, var(--felt-300) 0%, var(--felt-500) 38%, var(--felt-700) 72%, var(--felt-900) 100%);
   box-shadow:
-    0 0 0 2px var(--gilt),
+    0 0 0 1px var(--gilt-dark),
+    0 0 0 2.5px var(--gilt),
     0 0 0 4px rgba(0, 0, 0, 0.35),
     inset 0 0 70px rgba(0, 0, 0, 0.55),
     inset 0 0 18px rgba(0, 0, 0, 0.4);
 }
-
-/* ---------- seats ---------- */
-.seat--top {
-  grid-area: top;
+/* The player's own space: an oxblood leather tray set into the rail, tooled with a gilt line. */
+.tray {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'plate panel tools'
+    'hand hand hand';
+  align-items: center;
+  gap: 4px 14px;
+  padding: 10px 16px 16px;
+  border-radius: 12px 12px 18px 18px;
+  background:
+    var(--grain),
+    radial-gradient(ellipse at 50% -20%, rgba(255, 190, 160, 0.16), transparent 62%),
+    linear-gradient(180deg, var(--leather-500), var(--leather-700) 55%, var(--leather-900));
+  box-shadow:
+    0 0 0 1px var(--gilt-dark),
+    0 0 0 2.5px var(--gilt),
+    0 0 0 4px rgba(0, 0, 0, 0.35),
+    inset 0 0 40px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 210, 190, 0.18);
+}
+/* gilt tooling, as on a leather desk top */
+.tray::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(214, 170, 84, 0.42);
+  border-radius: 8px 8px 13px 13px;
+  pointer-events: none;
+}
+/* the player's plate reads on one line: name, contract, badges */
+.tray > .plate {
+  grid-area: plate;
+  justify-self: start;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 8px 8px 0;
+  gap: 2px 10px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 4px 14px;
+}
+.tray > .plate .plate__badge {
+  margin: 0;
+}
+.tray__tools {
+  grid-area: tools;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tray .panel {
+  grid-area: panel;
+  justify-self: center;
+}
+.tray .hand {
+  grid-area: hand;
+}
+
+/* ---------- seats ---------- */
+.seat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.seat--top {
+  grid-area: top;
+  align-items: center;
+  padding: 0 8px;
 }
 .seat--left,
 .seat--right {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 0 8px;
-  min-width: 84px;
+  gap: 8px;
 }
 .seat--left {
   grid-area: left;
+  align-items: flex-start;
 }
 .seat--right {
   grid-area: right;
+  align-items: flex-end;
 }
-.seat--bottom {
-  grid-area: bottom;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0 8px 6px;
-  min-width: 0;
+.seat--left .plate {
+  margin-left: 10px;
+}
+.seat--right .plate {
+  margin-right: 10px;
+}
+/* the plate stands in front of the tips of the top hand; there is room for a long name up there */
+.seat--top .plate {
+  margin-top: -12px;
+  max-width: min(100%, 220px);
 }
 
 .plate {
-  min-width: 76px;
+  position: relative;
+  z-index: 1;
+  min-width: 72px;
+  max-width: var(--plate-max, 172px);
   padding: 4px 12px 5px;
   text-align: center;
-  background: linear-gradient(180deg, #faf4e6, var(--ivory-dark));
-  border: 1px solid var(--gilt);
-  border-radius: 10px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, #fcf8ee, var(--ivory-dark));
+  border: 1px solid var(--gilt-dark);
+  border-radius: var(--r-sm);
+  box-shadow:
+    inset 0 0 0 2px #fbf6ea,
+    inset 0 0 0 3px var(--hairline),
+    var(--shadow-2);
   transition: box-shadow 200ms ease;
-}
-/* The human's name plate, "Conseil" and "Dernier pli", just above the hand. */
-.bottom-bar {
-  position: absolute;
-  left: 14px;
-  bottom: calc(100% + 8px);
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.chip--coach {
-  background: linear-gradient(180deg, #e7c47c, var(--gilt));
-  border-color: var(--gilt-dark);
-  font-weight: 700;
-}
-.chip:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 .plate--turn {
   box-shadow:
+    inset 0 0 0 2px #fbf6ea,
+    inset 0 0 0 3px var(--hairline),
     0 0 0 2px var(--gilt),
-    0 0 16px 4px rgba(255, 214, 120, 0.55);
+    0 0 16px 4px rgba(255, 214, 120, 0.6);
 }
 .plate__name {
-  font: 700 19px/1.15 var(--font-display);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  font: var(--display-weight) 19px/1.2 var(--font-display);
+  font-size-adjust: var(--fsa-display);
+}
+.plate__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .plate__crown {
+  flex: none;
   color: var(--gilt-dark);
-  margin-right: 4px;
+  font-size-adjust: none;
 }
 .plate__dealer {
-  display: inline-block;
-  margin-left: 6px;
+  flex: none;
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--wood-500);
+  background: radial-gradient(circle at 35% 30%, var(--wood-300), var(--wood-700));
+  box-shadow: inset 0 0 0 1px rgba(255, 230, 190, 0.35);
   color: var(--ivory);
-  font: 700 13px/20px var(--font-body);
-  vertical-align: 2px;
+  font: 700 12px/20px var(--font-body);
+  font-size-adjust: none;
 }
 .plate__bid {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-style: italic;
   font-size: 16px;
+  line-height: 1.2;
   color: var(--ink-soft);
 }
 .plate__bid--pass {
@@ -362,15 +600,16 @@ h3 {
 .plate__badge {
   position: relative;
   display: block;
-  margin: 3px auto 0;
-  padding: 2px 8px;
+  max-width: 100%;
+  margin: 4px auto 1px;
+  padding: 2px 9px;
   border: 1px solid var(--gilt-dark);
   border-radius: 999px;
-  background: #f1dfb2;
+  background: linear-gradient(180deg, #f6e7bd, #ecd7a2);
   font: 600 14px/1.2 var(--font-ui);
   color: var(--ink);
   cursor: pointer;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 .plate__badge::after {
   /* the badge is ~24 px tall: extend the hit area to ≥ 44 px */
@@ -382,29 +621,60 @@ h3 {
   cursor: default;
 }
 
+/* An opponent's hand: card backs fanned around a point behind the player, opening towards the table. */
 .backs {
-  display: flex;
+  position: relative;
+  flex: none;
+  width: var(--fan-w);
+  height: var(--fan-h);
+}
+.backs--left,
+.backs--right {
+  width: var(--fan-h);
+  height: var(--fan-w);
+}
+.backs--top {
+  margin-top: calc(-1 * var(--fan-bleed));
+}
+.backs--left {
+  margin-left: calc(-1 * var(--fan-bleed));
+}
+.backs--right {
+  margin-right: calc(-1 * var(--fan-bleed));
+}
+.backs__fan {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--fan-w);
+  height: var(--fan-h);
+  translate: -50% -50%;
+}
+.backs--top .backs__fan {
+  rotate: 180deg;
+}
+.backs--left .backs__fan {
+  rotate: 90deg;
+}
+.backs--right .backs__fan {
+  rotate: -90deg;
 }
 .backs__card {
-  width: 30px;
-  aspect-ratio: var(--card-ratio);
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--bw) / 2);
+  width: var(--bw);
+  height: var(--bh);
   border-radius: 2px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-}
-.backs__card + .backs__card {
-  margin-left: -23px;
-}
-.backs--vertical {
-  flex-direction: column;
-}
-.backs--vertical .backs__card + .backs__card {
-  margin-left: 0;
-  margin-top: -47px;
+  transform-origin: 50% 262%;
+  transform: rotate(var(--a, 0deg));
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.35), -1px 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* ---------- centre: trick, chien, banner ---------- */
 .center {
   grid-area: center;
+  position: relative;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -419,7 +689,8 @@ h3 {
   .center {
     container-type: size;
   }
-  .trick {
+  .trick,
+  .center__continue {
     --card-w-trick: clamp(40px, min(9vw, calc(26cqh - 10px), calc(30cqw)), 92px);
   }
   .chien {
@@ -434,6 +705,40 @@ h3 {
   color: var(--ivory);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
   text-align: center;
+}
+/* "Continuer": a gilt token beside the trick, so the cards do not jump when it comes and goes. */
+.center__continue {
+  position: absolute;
+  left: calc(50% + var(--card-w-trick) * 1.5 + 16px);
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 3;
+}
+/* under the chien (six cards wide: no room beside it) */
+.center__continue--flow {
+  position: relative;
+  left: auto;
+  top: auto;
+  translate: none;
+}
+.center__continue .iconbtn {
+  width: 56px;
+  height: 56px;
+}
+.center__continue .iconbtn {
+  animation: token-in 220ms ease-out;
+}
+/* a still gilt ring marks it as the thing to press */
+.center__continue .iconbtn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 1.5px solid rgba(246, 224, 166, 0.7);
+  border-radius: 50%;
+  pointer-events: none;
+}
+@keyframes token-in {
+  from { opacity: 0; scale: 0.8; }
 }
 
 .trick {
@@ -520,7 +825,7 @@ h3 {
 }
 .chien__label {
   margin: 0 0 6px;
-  font: italic 600 20px/1.2 var(--font-display);
+  font: italic 500 20px/1.2 var(--font-ui);
   color: var(--ivory);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
@@ -546,11 +851,15 @@ h3 {
 .banner {
   max-width: 90%;
   padding: 18px 26px;
-  border: 2px solid var(--gilt);
-  border-radius: 12px;
-  background: linear-gradient(180deg, #faf4e6, var(--ivory-dark));
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
-  font: 700 24px/1.25 var(--font-display);
+  border: 1px solid var(--gilt-dark);
+  border-radius: var(--r-md);
+  background: var(--paper);
+  box-shadow:
+    inset 0 0 0 3px #fbf6ea,
+    inset 0 0 0 4px var(--hairline),
+    var(--shadow-3);
+  font: var(--display-weight) 24px/1.25 var(--font-display);
+  font-size-adjust: var(--fsa-display);
   color: var(--ink);
   cursor: pointer;
 }
@@ -572,25 +881,287 @@ h3 {
     translate: none;
     scale: none;
   }
+  .center__continue .iconbtn {
+    animation-name: fade-in;
+  }
 }
 
-/* ---------- small screens ---------- */
-@media (max-width: 720px) {
+/* ---------- short screens (a tablet in landscape) ---------- */
+@media (max-height: 820px) and (orientation: landscape) {
+  .topbar {
+    min-height: 48px;
+  }
+  .tray {
+    padding-top: 8px;
+    padding-bottom: 12px;
+  }
+}
+
+/* ---------- a tablet in portrait: the action panel takes a full line under the plate and the aids ---------- */
+@media (max-width: 900px) and (min-height: 481px) {
+  .tray {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'plate tools'
+      'panel panel'
+      'hand hand';
+    row-gap: 6px;
+  }
+}
+
+/* ---------- narrow screens (a phone in portrait, a slim window) ---------- */
+@media (max-width: 760px) {
+  .topbar {
+    gap: 6px;
+    min-height: 48px;
+    padding: 2px 6px;
+  }
   .topbar__brand {
     display: none;
   }
   .topbar__info span:first-child {
     display: none;
   }
+  .topbar__info {
+    font-size: 16px;
+  }
+  .topbar__actions {
+    gap: 0;
+  }
+  .btn--bar {
+    padding: 0 8px;
+    font-size: 17px;
+  }
+  .room {
+    --room-pad: 4px;
+    --rail-pad: 6px;
+    --rail-gap: 6px;
+  }
+  .rail {
+    border-radius: 16px;
+  }
+  .felt {
+    border-radius: 11px 11px 8px 8px;
+    --plate-max: 96px;
+  }
+  .tray {
+    gap: 6px 10px;
+    padding: 8px 8px 10px;
+    border-radius: 8px 8px 11px 11px;
+  }
+  .tray::before {
+    inset: 3px;
+    border-radius: 6px 6px 9px 9px;
+  }
+  .tray .panel {
+    justify-self: stretch;
+  }
+  .plate {
+    min-width: 60px;
+    padding: 3px 8px 4px;
+  }
+  .tray > .plate {
+    padding: 3px 10px;
+  }
+  .plate__name {
+    font-size: 16px;
+  }
+  .plate__bid {
+    font-size: 14px;
+  }
+  .plate__badge {
+    padding: 2px 6px;
+    font-size: 13px;
+  }
+  .plate__dealer {
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+    line-height: 18px;
+  }
+  .seat--left .plate {
+    margin-left: 5px;
+  }
+  .seat--right .plate {
+    margin-right: 5px;
+  }
+  .center__status {
+    font-size: 16px;
+  }
+  /* no room beside the trick: "Continuer" goes back under it */
+  .center__continue {
+    position: relative;
+    left: auto;
+    top: auto;
+    translate: none;
+  }
+  .center__continue .iconbtn {
+    width: 48px;
+    height: 48px;
+  }
+  .tip--side {
+    left: 50%;
+    top: auto;
+    bottom: calc(100% + 10px);
+    translate: -50% 0;
+  }
+  /* the chien overlaps like a small hand, to fit between the side seats */
+  .chien__cards {
+    gap: 0;
+  }
+  .chien__cards .card + .card {
+    margin-left: calc(var(--card-w-trick) * -0.36);
+  }
+  .chien__label {
+    font-size: 16px;
+  }
+  .banner {
+    padding: 12px 16px;
+    font-size: 19px;
+  }
+  @supports (width: 1cqh) {
+    .trick,
+    .center__continue {
+      --card-w-trick: clamp(28px, min(calc(23cqh - 22px), 31cqw), 92px);
+    }
+    .chien {
+      --card-w-trick: clamp(36px, min(calc((100cqw - 6px) / 4.25), calc(53cqh - 40px)), 92px);
+    }
+  }
 }
-@media (max-height: 820px) and (orientation: landscape) {
+
+/* ---------- very short screens (a phone in landscape) ---------- */
+@media (max-height: 480px) and (orientation: landscape) {
   .topbar {
-    min-height: 48px;
+    min-height: 44px;
+    padding: 0 8px;
   }
-  .seat--top {
-    padding-top: 4px;
+  .topbar__brand {
+    font-size: 20px;
   }
-  .backs--vertical .backs__card + .backs__card {
-    margin-top: -50px;
+  .room {
+    --room-pad: 3px;
+    --rail-pad: 5px;
+    --rail-gap: 5px;
+  }
+  .rail {
+    border-radius: 14px;
+  }
+  .felt {
+    border-radius: 10px 10px 7px 7px;
+    --plate-max: 110px;
+    --bw: 20px;
+    --fan-bleed: calc(var(--fan-h) * 0.5);
+  }
+  /* the side seats move up, clear of the plate and the aids in the lower corners */
+  .seat--left,
+  .seat--right {
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  .seat--top .plate {
+    margin-top: -16px;
+  }
+  .plate {
+    padding: 2px 8px 3px;
+  }
+  .plate__name {
+    font-size: 15px;
+  }
+  .plate__bid {
+    font-size: 13px;
+  }
+  /* The tray keeps only the hand; the plate and the aids sit on two leather tabs above its corners. */
+  .tray {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'panel'
+      'hand';
+    gap: 2px;
+    padding: 4px 8px 0;
+    border-radius: 7px 7px 10px 10px;
+  }
+  .tray::before {
+    display: none;
+  }
+  .tray > .plate,
+  .tray__tools {
+    position: absolute;
+    bottom: calc(100% + var(--rail-gap) + 4px);
+    z-index: 4;
+  }
+  .tray > .plate {
+    left: 6px;
+  }
+  .tray__tools {
+    right: 6px;
+    gap: 6px;
+  }
+  .tray__tools .iconbtn {
+    width: 44px;
+    height: 44px;
+  }
+  .tray .panel {
+    padding: 3px 10px;
+    gap: 2px 12px;
+  }
+  .center {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: center;
+    gap: 0 12px;
+  }
+  .center > .trick,
+  .center > .chien,
+  .center > .banner {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .center__continue {
+    position: relative;
+    left: auto;
+    top: auto;
+    translate: none;
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: start;
+  }
+  .center__continue .iconbtn {
+    width: 48px;
+    height: 48px;
+  }
+  .center__status {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-height: 1.2em;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  .chien__label {
+    margin-bottom: 2px;
+    font-size: 15px;
+  }
+  .banner {
+    padding: 8px 14px;
+    font-size: 18px;
+  }
+  /* An action panel is open (bid, écart): it already says whose turn it is, the felt keeps its few pixels for the cards. */
+  .rail:has(.tray .panel) .center__status,
+  .rail:has(.tray .panel) .chien__label {
+    display: none;
+  }
+  @supports (width: 1cqh) {
+    .rail:has(.tray .panel) .chien {
+      --card-w-trick: clamp(30px, min(calc((60cqw - 40px) / 6), calc((100cqh - 10px) / 1.771)), 92px) !important;
+    }
+    .trick,
+    .center__continue {
+      --card-w-trick: clamp(34px, min(calc(27cqh - 7px), 30cqw), 92px);
+    }
+    .chien {
+      --card-w-trick: clamp(34px, min(calc((60cqw - 40px) / 6), calc(48cqh - 26px)), 92px);
+    }
   }
 }

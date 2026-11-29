@@ -1,12 +1,9 @@
 /* Your hand: rows of overlapped cards, chien and advice marks. */
 
 /* ---------- hand ---------- */
+/* An action panel and the hand: both are laid out by the tray's grid (see .tray in table.css). */
 .bottom-stack {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  display: contents;
 }
 .hand {
   width: 100%;
@@ -14,6 +11,7 @@
   flex-direction: column;
   align-items: center;
   padding-top: 14px;
+  min-width: 0;
 }
 .hand__row {
   display: flex;
@@ -39,6 +37,20 @@
 /* The coach's recommended card(s), after "Conseil". */
 .hand__slot--advised .card {
   box-shadow: 0 0 0 3px var(--gilt), 0 0 16px 6px rgba(240, 200, 110, 0.75);
+}
+/* A phone in landscape: the cards peek out of the tray (their index and top third stay visible and tappable). */
+@media (max-height: 480px) and (orientation: landscape) {
+  .hand {
+    padding-top: 12px;
+  }
+  /* several rows (écart): each upper row keeps a 46 px strip, index and all */
+  .hand__row + .hand__row {
+    margin-top: calc(46px - var(--card-w-hand) * 1.771);
+  }
+  .hand:not(.hand--dealing) {
+    max-height: calc((var(--hand-rows, 1) - 1) * 46px + var(--card-w-hand) * 1.3 + 12px);
+    overflow-y: clip;
+  }
 }
 /* Deal: the cards fan out from the centre of the table into the hand, one after the other (once per deal, see Hand). */
 .hand--dealing .hand__slot .card {

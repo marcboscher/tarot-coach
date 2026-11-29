@@ -1,5 +1,6 @@
 import type { Settings as SettingsData } from '../app/settings';
 import { Modal } from './Modal';
+import { SHORTCUT_HELP } from './shortcuts';
 
 const INDEX_OPTIONS: { value: SettingsData['showIndex']; label: string }[] = [
   { value: 'auto', label: 'Cartes de couleur' },
@@ -70,6 +71,24 @@ export function Settings({ settings, onChange, onClose }: SettingsProps) {
         <input type="checkbox" checked={settings.liveFlags} onChange={(e) => set('liveFlags', (e.target as HTMLInputElement).checked)} />
         Signaler aussitôt un coup contraire au conseil
       </label>
+      <section class="keys" aria-labelledby="keys-title">
+        <h3 id="keys-title">Raccourcis clavier</h3>
+        <dl class="keys__list">
+          {SHORTCUT_HELP.map((k) => (
+            <div key={k.does} class="keys__row">
+              <dt>
+                {k.keys.map((key, i) => (
+                  <>
+                    {i > 0 && ' ou '}
+                    <kbd>{key}</kbd>
+                  </>
+                ))}
+              </dt>
+              <dd>{k.does}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </Modal>
   );
 }

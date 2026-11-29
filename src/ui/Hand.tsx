@@ -29,9 +29,13 @@ export interface HandProps {
   dealId?: string;
 }
 
-/** Card width from the viewport: large on a tablet, never so tall that the table runs out of room. */
+/**
+ * Card width from the viewport: large on a tablet, never so tall that the table runs out of room.
+ * A phone in landscape is very short: a slightly narrower card keeps 18 cards on one row with a ≥ 44 px strip each.
+ */
 export function handCardWidth(vw: number, vh: number): number {
-  return Math.round(Math.min(116, Math.max(64, Math.min(vw * 0.12, vh * 0.113))));
+  const min = vh < 480 && vw > vh ? 56 : 64;
+  return Math.round(Math.min(116, Math.max(min, Math.min(vw * 0.12, vh * 0.113))));
 }
 
 /** Fewest rows such that every card keeps at least MIN_STRIP px visible; then the step between cards. */
@@ -42,6 +46,21 @@ export function handLayout(n: number, width: number, cardW: number): { rows: num
     const step = (width - cardW) / (perRow - 1);
     if (step >= MIN_STRIP || rows >= 4) return { rows, perRow, step: Math.floor(Math.min(step, cardW * 0.8)) };
   }
+}
+
+/** The fan's pivot sits this far below a card's top, in card heights (see .hand__slot's transform-origin). */
+const FAN_PIVOT = 1.3;
+
+/**
+ * Tilt of the outermost cards of a one-row fan, in degrees: gentle with many cards,
+ * and never so wide that the end cards swing out of the tray (`spare` px free on each side of the row).
+ */
+export function fanTilt(n: number, cardW: number, spare: number): number {
+  if (n < 2) return 0;
+  const wanted = ((n - 1) / 2) * Math.min(1.2, 14 / n);
+  const reach = cardW * CARD_RATIO * FAN_PIVOT;
+  const allowed = (Math.asin(Math.min(1, Math.max(0, spare) / reach)) * 180) / Math.PI;
+  return Math.min(wanted, allowed);
 }
 
 function useViewport(ref: { current: HTMLElement | null }): { width: number; vw: number; vh: number } {
@@ -65,6 +84,9 @@ function useViewport(ref: { current: HTMLElement | null }): { width: number; vw:
   }, []);
   return size;
 }
+
+/** Room the tray leaves on each side of the hand, which the end cards of a fan may swing into. */
+const TRAY_MARGIN = 6;
 
 /** Deal animation: per-card stagger and duration (see hand.css), then the class is dropped. */
 const DEAL_STAGGER_MS = 22;
@@ -110,13 +132,14 @@ export function Hand({ cards, trick, onPlay, forbidden, selected, onToggle, mark
     <div
       ref={ref}
       class={`hand${interactive ? ' hand--active' : ''}${dealing ? ' hand--dealing' : ''}`}
-      style={{ '--card-w-hand': `${cardW}px`, '--hand-row-overlap': `${Math.round(cardW * CARD_RATIO * 0.42)}px` }}
+      style={{ '--card-w-hand': `${cardW}px`, '--hand-row-overlap': `${Math.round(cardW * CARD_RATIO * 0.42)}px`, '--hand-rows': rowList.length }}
     >
       {rowList.map((row, r) => (
         <div class="hand__row" key={r}>
           {row.map((c, i) => {
             const mid = (row.length - 1) / 2;
-            const tilt = rows === 1 ? (i - mid) * Math.min(1.2, 14 / row.length) : 0;
+            const spare = (width - ((row.length - 1) * step + cardW)) / 2 + TRAY_MARGIN;
+            const tilt = rows === 1 && mid > 0 ? ((i - mid) / mid) * fanTilt(row.length, cardW, spare) : 0;
             const lift = rows === 1 ? Math.abs(i - mid) ** 2 * Math.min(0.9, 10 / row.length ** 1.5) : 0;
             return (
               <div

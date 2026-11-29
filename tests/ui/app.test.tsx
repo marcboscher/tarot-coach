@@ -297,7 +297,8 @@ describe('App save failure', () => {
     save(newMatch(12345, 3)); // you speak first
     render(<App />);
     const conseil = button('Conseil')!;
-    expect(conseil.closest('.bottom-bar')).toBeTruthy();
+    expect(conseil.closest('.tray')).toBeTruthy(); // in the player's own space, with the hand
+    expect(document.querySelector('.tray .hand')).toBeTruthy();
     expect(conseil.disabled).toBe(false);
     fireEvent.click(button('Passe')!);
     expect(button('Conseil')!.disabled).toBe(true);
