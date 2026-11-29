@@ -1,6 +1,8 @@
 import { APP_VERSION } from '../app/version';
 import { Modal } from './Modal';
 
+export const REPO_URL = 'https://github.com/marcboscher/tarot-coach';
+
 export function About({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="À propos" onClose={onClose}>
@@ -17,6 +19,15 @@ export function About({ onClose }: { onClose: () => void }) {
       <p>Rédigées avec nos propres mots, d'après le règlement officiel de la Fédération Française de Tarot (FFT).</p>
       <h3>Police</h3>
       <p>Cormorant Garamond, sous licence SIL Open Font License.</p>
+      <h3>Licence</h3>
+      <p>
+        © 2026 Marc Boscher. Code sous licence MIT ; les cartes (domaine public) et la police (OFL) gardent leur propre licence.
+      </p>
+      <p>
+        <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+          Code source sur GitHub
+        </a>
+      </p>
       <p>Version {APP_VERSION}</p>
     </Modal>
   );

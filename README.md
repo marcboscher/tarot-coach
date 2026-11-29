@@ -15,7 +15,8 @@ Une nouvelle partie démarre automatiquement. Touchez une carte pour la jouer ; 
 Le coach :
 
 - **Plan de jeu** : à chaque donne, le profil de votre main et la conduite à tenir ; le **Guide des enchères** aide à choisir son enchère.
-- **Conseil** (barre du haut) : le coup conseillé maintenant, avec ses raisons et ce que le coach a retenu du jeu (atouts, Rois, oudlers, points).
+- **Conseil** (à côté de votre main) : le coup conseillé maintenant, avec ses raisons et ce que le coach a retenu du jeu (atouts, Rois, oudlers, couleurs ouvertes, points).
+- **Dernier pli** : revoir le pli qui vient d'être ramassé ; un pli terminé reste sur la table jusqu'à « Continuer » (ou Espace / Entrée).
 - Touchez une carte jouée par l'ordinateur sur la table pour l'**explication du coup** ; en fin de donne, la **revue** reprend vos décisions contraires au conseil.
 - **Signaler ce conseil** copie la situation et le conseil, pour signaler un conseil qui paraît faux.
 
@@ -26,7 +27,7 @@ npm install
 npm run dev     # serveur de développement
 npm test        # tests (Vitest)
 npm run build   # build de production dans dist/
-npm run icons   # régénère les icônes PWA depuis la carte de l'Excuse
+npm run icons   # régénère les icônes PWA et l'icône d'onglet
 ```
 
 Le déploiement sur GitHub Pages est automatique à chaque push sur `main` (`.github/workflows/deploy.yml`).
@@ -35,3 +36,10 @@ Le déploiement sur GitHub Pages est automatique à chaque push sur `main` (`.gi
 
 - Cartes : B.-P. Grimaud, 1898, Bibliothèque nationale de France — Gallica (ark:/12148/btv1b10510159t), via Wikimedia Commons, domaine public.
 - Règles d'après le règlement officiel de la FFT, reformulées.
+- Police : Cormorant Garamond, SIL Open Font License.
+
+## Licence
+
+© 2026 Marc Boscher. Le code est sous licence [MIT](LICENSE). Les images des cartes (domaine public) et la police (OFL) gardent leur propre licence.
+
+*English: code © 2026 Marc Boscher, MIT-licensed; card images are public domain and the font is under the OFL.*
