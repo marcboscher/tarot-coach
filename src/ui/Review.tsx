@@ -1,5 +1,6 @@
 import { type Review as ReviewData, itemPlace, reviewLine } from '../coach/review';
 import type { RuleId } from '../rules/rulebook';
+import { CoachIcon } from './CoachIcon';
 
 export interface ReviewProps {
   review: ReviewData;
@@ -10,7 +11,10 @@ export interface ReviewProps {
 export function Review({ review, onOpenRule }: ReviewProps) {
   return (
     <section class="review" aria-label="Votre revue">
-      <h3 class="review__title">Votre revue</h3>
+      <h3 class="review__title">
+        <CoachIcon />
+        Votre revue
+      </h3>
       {review.items.length === 0 ? (
         <p class="review__empty">{review.summary}</p>
       ) : (

@@ -8,6 +8,7 @@ import { AnnouncePanel } from './AnnouncePanel';
 import { BidPanel, bidLabel } from './BidPanel';
 import { CardView, type ShowIndex } from './CardView';
 import { EcartPanel } from './EcartPanel';
+import { CoachIcon } from './CoachIcon';
 import { Hand } from './Hand';
 import { SEAT_POS, TrickArea } from './TrickArea';
 import type { TrickHold } from './useMatch';
@@ -342,6 +343,7 @@ export function Table(props: TableProps) {
             <NamePlate s={s} seat={0} turn={turn} onShow={setShown} />
             {onAdvise && (
               <button type="button" class="chip chip--coach" disabled={!canAdvise} onClick={onAdvise}>
+                <CoachIcon />
                 Conseil
               </button>
             )}

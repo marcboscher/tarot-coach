@@ -12,6 +12,7 @@ import { contractLabel } from '../engine/scoring';
 import { infoSet } from '../knowledge/infoset';
 import type { RuleId } from '../rules/rulebook';
 import { About } from './About';
+import { CoachIcon } from './CoachIcon';
 import { AdvicePanel, CoachPanel } from './CoachPanel';
 import { DealSummary } from './DealSummary';
 import { Modal } from './Modal';
@@ -156,6 +157,7 @@ export function App() {
       <main class="room">
         {planAvailable && (
           <button type="button" class="chip coach-chip" onClick={() => setPlanOpen(true)}>
+            <CoachIcon />
             Plan de jeu
           </button>
         )}

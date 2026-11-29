@@ -121,3 +121,18 @@
 .advice__list li {
   margin: 6px 0;
 }
+
+/* The coach's mark (mortarboard) beside "Conseil", "Plan de jeu", the coach panels' titles and the review. */
+.coach-icon {
+  flex: none;
+  vertical-align: -0.15em;
+}
+.chip .coach-icon {
+  margin-right: 6px;
+}
+.slideover__head h2,
+.review__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

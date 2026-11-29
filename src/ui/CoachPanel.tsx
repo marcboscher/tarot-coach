@@ -7,6 +7,7 @@ import { withArticle } from '../strategy/fr';
 import type { Reason } from '../strategy/types';
 import { bidLabel } from './BidPanel';
 import { CardView, type ShowIndex } from './CardView';
+import { CoachIcon } from './CoachIcon';
 import { useDialog } from './useDialog';
 
 /** Slide-over on ivory paper (coach screens). */
@@ -16,7 +17,10 @@ function SlideOver({ title, onClose, children }: { title: string; onClose: () =>
     <div class="slideover-backdrop" onClick={onClose}>
       <div ref={ref} tabIndex={-1} class="slideover" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <header class="slideover__head">
-          <h2>{title}</h2>
+          <h2>
+            <CoachIcon />
+            {title}
+          </h2>
           <button type="button" class="btn btn--quiet btn--icon" aria-label="Fermer" onClick={onClose}>
             ✕
           </button>
