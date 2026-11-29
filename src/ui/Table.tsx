@@ -13,6 +13,7 @@ import { IconButton } from './IconButton';
 import { SHORTCUTS } from './shortcuts';
 import { Hand } from './Hand';
 import { SEAT_POS, TrickArea } from './TrickArea';
+import { Badge, CrownIcon } from './Badge';
 import type { TrickHold } from './useMatch';
 import { useDialog } from './useDialog';
 import { SEAT_NAMES } from './format';
@@ -151,19 +152,21 @@ function NamePlate({ s, seat, turn, onShow }: { s: GameState; seat: number; turn
   const isTaker = s.taker === seat;
   const playing = s.phase === 'play' || s.phase === 'done';
   const poignee = s.poignees.find((p) => p.seat === seat);
+  /** Badge tooltips open away from the screen edge nearest the plate. */
+  const tip = SEAT_POS[seat] === 'top' ? 'below' : SEAT_POS[seat] === 'right' ? 'above-end' : 'above-start';
   return (
     <div class={`plate plate--${SEAT_POS[seat]}${turn === seat ? ' plate--turn' : ''}${isTaker ? ' plate--taker' : ''}`}>
       <div class="plate__name" title={SEAT_NAMES[seat]}>
         {isTaker && (
-          <span class="plate__crown" aria-label="Preneur" title="Preneur">
-            ♛
-          </span>
+          <Badge class="plate__crown" label="Preneur" hint="A remporté l'enchère et joue seul contre les trois autres." tip={tip}>
+            <CrownIcon />
+          </Badge>
         )}
         <span class="plate__label">{SEAT_NAMES[seat]}</span>
         {s.dealer === seat && (
-          <span class="plate__dealer" title="Donneur">
+          <Badge class="plate__dealer" label="Donneur" hint="A distribué cette donne. Le joueur à sa droite parle et entame en premier." tip={tip}>
             D
-          </span>
+          </Badge>
         )}
       </div>
       {isTaker && s.contract ? (

@@ -214,6 +214,15 @@ h3 {
   bottom: calc(100% + 10px);
   translate: -50% 0;
 }
+.tip--above-start {
+  left: 0;
+  bottom: calc(100% + 10px);
+}
+.tip--below {
+  left: 50%;
+  top: calc(100% + 10px);
+  translate: -50% 0;
+}
 .tip--side {
   left: calc(100% + 12px);
   top: 50%;
@@ -580,13 +589,36 @@ h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.plate__crown {
+.badge {
   flex: none;
+  display: inline-flex;
+}
+.plate__crown {
+  display: flex;
   color: var(--gilt-dark);
-  font-size-adjust: none;
+  font-size: 18px;
+  border-radius: 3px;
+}
+.plate__crown svg {
+  display: block;
+}
+.plate__dealer,
+.plate__crown {
+  cursor: help;
+}
+.plate__dealer:focus-visible,
+.plate__crown:focus-visible {
+  outline: 2px solid var(--gilt);
+  outline-offset: 2px;
+}
+.plate__dealer:focus-visible + .tip,
+.plate__crown:focus-visible + .tip {
+  opacity: 1;
+  visibility: visible;
 }
 .plate__dealer {
-  flex: none;
+  display: block;
+  text-align: center;
   width: 20px;
   height: 20px;
   border-radius: 50%;
