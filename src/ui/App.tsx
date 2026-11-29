@@ -45,7 +45,7 @@ export function App() {
   const [flagged, setFlagged] = useState<RecordedAdvice | null>(null);
 
   const paused = rules !== null || overlay !== null || menu || shown !== null || planOpen || adviceOpen || flagged !== null || explain !== null || lastOpen;
-  const game = useMatch(settings.aiSpeedMs, paused, settings.afterTrick);
+  const game = useMatch(settings.aiSpeedMs, paused, settings.afterTrick, settings.askChelem);
   const { match, hold } = game;
   const s = match.current;
   const dealKey = `${match.deals.length}-${s.seed}`;

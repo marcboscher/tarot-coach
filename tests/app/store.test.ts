@@ -71,7 +71,7 @@ describe('settings', () => {
   });
 
   it('defaults, and merges a stored partial over them', () => {
-    expect(loadSettings()).toEqual({ coachLevel: 'conseil', liveFlags: false, showIndex: 'auto', aiSpeedMs: 700, afterTrick: 'clic' });
+    expect(loadSettings()).toEqual({ coachLevel: 'conseil', liveFlags: false, showIndex: 'auto', aiSpeedMs: 700, afterTrick: 'clic', askChelem: false });
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiSpeedMs: 300, liveFlags: true }));
     expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, aiSpeedMs: 300, liveFlags: true });
   });
@@ -88,5 +88,15 @@ describe('settings', () => {
     expect(loadSettings().coachLevel).toBe('auto');
     localStorage.setItem(SETTINGS_KEY, '}{');
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe('askChelem setting', () => {
+  it('is off by default, and a stored non-boolean falls back to off', () => {
+    expect(DEFAULT_SETTINGS.askChelem).toBe(false);
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ askChelem: 'oui' }));
+    expect(loadSettings().askChelem).toBe(false);
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ askChelem: true }));
+    expect(loadSettings().askChelem).toBe(true);
   });
 });

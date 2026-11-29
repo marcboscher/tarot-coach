@@ -71,6 +71,14 @@ export function Settings({ settings, onChange, onClose }: SettingsProps) {
         <input type="checkbox" checked={settings.liveFlags} onChange={(e) => set('liveFlags', (e.target as HTMLInputElement).checked)} />
         Signaler aussitôt un coup contraire au conseil
       </label>
+      <label class="check">
+        <input type="checkbox" checked={settings.askChelem} onChange={(e) => set('askChelem', (e.target as HTMLInputElement).checked)} />
+        Proposer d'annoncer un chelem
+      </label>
+      <p class="field__note">
+        Annoncer un chelem, c'est promettre de faire tous les plis : c'est très rare, surtout quand on apprend. Désactivé, la
+        question n'est pas posée et la partie continue sans annonce.
+      </p>
       <section class="keys" aria-labelledby="keys-title">
         <h3 id="keys-title">Raccourcis clavier</h3>
         <dl class="keys__list">

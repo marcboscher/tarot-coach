@@ -3,7 +3,8 @@ import { humanAct, isDealOver, needsComputer, nextDeal, stepComputer, undo } fro
 import { type Match, newMatch } from '../app/match';
 import { clear, load, save } from '../app/store';
 import type { AfterTrick } from '../app/settings';
-import { type Action, type GameState, IllegalAction } from '../engine/game';
+import { type Action, type GameState, IllegalAction, apply } from '../engine/game';
+import { HUMAN_SEAT } from '../app/match';
 
 /** How long a completed trick stays on the table when it moves on by itself (setting « Après chaque pli »). */
 export const AFTER_TRICK_MS: Record<Exclude<AfterTrick, 'clic'>, number> = { lent: 2500, rapide: 900 };
@@ -27,6 +28,16 @@ const completedTricks = (s: GameState): number => s.tricks.filter((t) => t.winne
 /** Shown instead of redealing on its own after MAX_REDEALS cancelled deals in a row. */
 export const REDEAL_STUCK_TEXT = 'Beaucoup de donnes annulées de suite : touchez pour redistribuer.';
 
+/**
+ * The player took and the chelem question is off: answer « non » as part of the move that led here
+ * (no separate undo step, nothing for the review), so play starts at once.
+ */
+export function skipChelemQuestion(m: Match): Match {
+  const s = m.current;
+  if (s.phase !== 'announce' || s.taker !== HUMAN_SEAT) return m;
+  return { ...m, current: apply(s, { type: 'chelem', seat: HUMAN_SEAT, announce: false }) };
+}
+
 /** A computer took Prise/Garde: the chien is shown to everyone and waits for "Continuer". */
 export function chienKey(m: Match): string | null {
   const s = m.current;
@@ -43,8 +54,9 @@ export const REDEAL_TEXT: Record<NonNullable<GameState['redealReason']>, string>
  * The match and its app loop: computer seats play at `speedMs`, each completed trick stays visible
  * until the player collects it, cancelled deals are announced then redealt. Every change is saved.
  * `paused` (a screen or dialog covers the table) stops the computer seats and the timers.
+ * `askChelem` off: when the player takes, « Annoncer un chelem ? » is answered « non » without asking.
  */
-export function useMatch(speedMs: number, paused = false, afterTrick: AfterTrick = 'clic') {
+export function useMatch(speedMs: number, paused = false, afterTrick: AfterTrick = 'clic', askChelem = true) {
   const [match, setMatch] = useState<Match>(() => load() ?? newMatch());
   const [saveFailed, setSaveFailed] = useState(false);
   /** Last save's outcome: the notice shows once per run of failures, not after every move. */
@@ -64,7 +76,8 @@ export function useMatch(speedMs: number, paused = false, afterTrick: AfterTrick
   const chien = chienKey(match);
   const chienPending = chien !== null && chien !== chienSeen;
 
-  const commit = (next: Match) => {
+  const commit = (reached: Match) => {
+    const next = askChelem ? reached : skipChelemQuestion(reached);
     const done = completedTricks(next.current);
     if (done > seen.current) setHold({ index: done - 1, sweeping: false });
     else if (done < seen.current) setHold(null);

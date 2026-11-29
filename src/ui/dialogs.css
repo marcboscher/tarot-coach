@@ -326,6 +326,12 @@
   background: none;
   padding: 0;
 }
+.modal .field__note {
+  margin: -6px 0 6px 30px;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
 .check input {
   width: 22px;
   height: 22px;

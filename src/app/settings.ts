@@ -5,6 +5,8 @@ export interface Settings {
   aiSpeedMs: number;
   /** After each completed trick: wait for the player's click, or move on by itself (slowly or quickly). */
   afterTrick: AfterTrick;
+  /** Ask « Annoncer un chelem ? » after taking. Off: the answer is « non » without asking (a chelem is very rare). */
+  askChelem: boolean;
 }
 
 export type AfterTrick = 'clic' | 'lent' | 'rapide';
@@ -18,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showIndex: 'auto',
   aiSpeedMs: 700,
   afterTrick: 'clic',
+  askChelem: false,
 };
 
 function storage(): Storage | null {
@@ -36,6 +39,7 @@ export function loadSettings(): Settings {
     if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return { ...DEFAULT_SETTINGS };
     const merged = { ...DEFAULT_SETTINGS, ...(stored as Partial<Settings>) };
     if (!AFTER_TRICK.includes(merged.afterTrick)) merged.afterTrick = DEFAULT_SETTINGS.afterTrick;
+    if (typeof merged.askChelem !== 'boolean') merged.askChelem = DEFAULT_SETTINGS.askChelem;
     return merged;
   } catch {
     return { ...DEFAULT_SETTINGS };

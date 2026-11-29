@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { humanAct, isHumanTurn, stepComputer } from '../../src/app/controller';
 import { type Match, newMatch } from '../../src/app/match';
 import { save } from '../../src/app/store';
-import { useMatch } from '../../src/ui/useMatch';
+import { skipChelemQuestion, useMatch } from '../../src/ui/useMatch';
 
 /** A match in deal 0 where a computer took Prise/Garde: the chien is shown (chienKey '0-0'). */
 function chienShown(): Match {
@@ -35,5 +35,40 @@ describe('useMatch', () => {
     expect(result.current.chienPending).toBe(false);
     act(() => result.current.newGame());
     expect(result.current.chienPending).toBe(true);
+  });
+});
+
+describe('chelem question off (setting « Proposer d\'annoncer un chelem »)', () => {
+  /** A match where the player has just taken a Garde Contre: the chelem question is next. */
+  function playerTakes(): Match {
+    for (let seed = 1; seed < 500; seed++) {
+      let m = newMatch(seed);
+      while (m.current.phase === 'bidding') {
+        if (!isHumanTurn(m)) m = stepComputer(m);
+        else {
+          try {
+            m = humanAct(m, { type: 'bid', seat: 0, bid: 'garde_contre' });
+          } catch {
+            m = humanAct(m, { type: 'bid', seat: 0, bid: 'passe' });
+          }
+        }
+      }
+      if (m.current.phase === 'announce' && m.current.taker === 0) return m;
+    }
+    throw new Error('no seed found');
+  }
+
+  it('skipChelemQuestion answers « non » without an undo step or a review entry', () => {
+    const m = playerTakes();
+    const next = skipChelemQuestion(m);
+    expect(next.current.phase).toBe('play');
+    expect(next.current.chelemAnnounced).toBe(false);
+    expect(next.snapshots).toBe(m.snapshots);
+    expect(next.decisions).toBe(m.decisions);
+  });
+
+  it('leaves every other state alone', () => {
+    const m = chienShown(); // a computer took
+    expect(skipChelemQuestion(m)).toBe(m);
   });
 });
