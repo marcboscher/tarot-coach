@@ -14,6 +14,7 @@ import { App } from '../../src/ui/App';
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem('tarot-coach/names-asked', '1'); // skip the first-launch « Les joueurs » dialog
   vi.useFakeTimers();
 });
 afterEach(() => {

@@ -1,4 +1,4 @@
-export { OF_SEAT, SEAT_NAMES } from '../engine/seats';
+export { SEAT_NAMES, ofSeat } from '../engine/seats';
 
 /** French number with a real minus sign and an explicit plus: +42, −126, 40,5. */
 export function signed(n: number): string {

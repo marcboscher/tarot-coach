@@ -152,7 +152,7 @@ function voidLine(info: InfoSet, inf: Inferences): string | null {
     if (!v || v.size === 0) continue;
     const suits = (['S', 'H', 'D', 'C'] as Suit[]).filter((s) => v.has(s)).map((s) => SUIT_NAMES[s]);
     const items = [...suits.map((s) => `de ${s}`), ...(v.has('T') ? ["d'atout"] : [])];
-    parts.push(`${SEAT_NAMES[seat]} ${seat === 0 ? "n'avez" : "n'a"} plus ${items.join(' ni ')}`);
+    parts.push(seat === 0 ? `Vous n'avez plus ${items.join(' ni ')}` : `${SEAT_NAMES[seat]} n'a plus ${items.join(' ni ')}`);
   }
   return parts.length > 0 ? `${parts.join(' ; ')}.` : null;
 }

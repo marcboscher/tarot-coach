@@ -4,7 +4,7 @@ import { contractLabel } from '../engine/scoring';
 import type { RuleId } from '../rules/rulebook';
 import { CardView, type ShowIndex } from './CardView';
 import { Modal } from './Modal';
-import { OF_SEAT, SEAT_NAMES, num, signed } from './format';
+import { SEAT_NAMES, ofSeat, num, signed } from './format';
 import { Review } from './Review';
 
 export interface DealSummaryProps {
@@ -22,7 +22,7 @@ export function DealSummary({ state, onNext, onScoreSheet, onOpenRule, showIndex
   if (!sc || state.contract === null || state.taker === null) return null;
   const taker = state.taker;
   const label = contractLabel(state.contract);
-  const title = `${taker === 0 ? `Votre ${label}` : `${label} ${OF_SEAT[taker]}`} : ${sc.won ? 'réussie' : 'chutée'}`;
+  const title = `${taker === 0 ? `Votre ${label}` : `${label} ${ofSeat(taker)}`} : ${sc.won ? 'réussie' : 'chutée'}`;
   const aside =
     state.contract === 'garde_sans' ? 'Chien (compté pour le preneur)' : state.contract === 'garde_contre' ? 'Chien (compté pour la défense)' : 'Écart du preneur';
   const asideCards = state.contract === 'garde_sans' || state.contract === 'garde_contre' ? state.chien : state.ecart;

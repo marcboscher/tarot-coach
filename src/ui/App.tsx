@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isDealOver, isHumanTurn } from '../app/controller';
-import { type Settings as SettingsData, loadSettings, saveSettings } from '../app/settings';
+import { type Settings as SettingsData, loadSettings, namesAsked, saveSettings } from '../app/settings';
+import { setSeatNames } from '../engine/seats';
 import { type Advice, advise, explainMove, handPlan } from '../coach/coach';
 import { tracking } from '../coach/advise';
 import { type ReportAt, reportText } from '../coach/report';
@@ -15,6 +16,7 @@ import { About } from './About';
 import { AdvicePanel, CoachPanel } from './CoachPanel';
 import { DealSummary } from './DealSummary';
 import { Modal } from './Modal';
+import { NamesDialog } from './Names';
 import { Rulebook } from './Rulebook';
 import { ScoreSheet } from './ScoreSheet';
 import { Settings } from './Settings';
@@ -25,12 +27,14 @@ import { useDialog } from './useDialog';
 import { SEAT_NAMES, signed } from './format';
 import { REDEAL_STUCK_TEXT, REDEAL_TEXT, SAVE_FAILED_TEXT, useMatch } from './useMatch';
 
-type Overlay = 'settings' | 'about' | 'scores' | 'confirm-new' | null;
+type Overlay = 'names' | 'settings' | 'about' | 'scores' | 'confirm-new' | null;
 
 export function App() {
   const [settings, setSettings] = useState<SettingsData>(loadSettings);
+  setSeatNames(settings.names); // before anything below renders a name
   const [rules, setRules] = useState<{ focus: RuleId | null } | null>(null);
-  const [overlay, setOverlay] = useState<Overlay>(null);
+  // First launch: offer to name the players (once, whatever the answer).
+  const [overlay, setOverlay] = useState<Overlay>(() => (namesAsked() ? null : 'names'));
   const [menu, setMenu] = useState(false);
   const [shown, setShown] = useState<ShownCards | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
@@ -245,6 +249,7 @@ export function App() {
       {explained && <ExplainPopover explanation={explained} onOpenRule={openRule} onClose={() => setExplain(null)} />}
       {planOpen && planAvailable && <CoachPanel plan={handPlan(infoSet(s, 0))} onClose={() => setPlanOpen(false)} onOpenRule={openRule} />}
       {overlay === 'scores' && <ScoreSheet match={match} onClose={() => setOverlay(null)} />}
+      {overlay === 'names' && <NamesDialog names={settings.names} onChange={(names) => changeSettings({ ...settings, names })} onClose={() => setOverlay(null)} />}
       {overlay === 'settings' && <Settings settings={settings} onChange={changeSettings} onClose={() => setOverlay(null)} />}
       {overlay === 'about' && <About onClose={() => setOverlay(null)} />}
       {overlay === 'confirm-new' && (

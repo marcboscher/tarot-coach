@@ -1,5 +1,6 @@
 import type { Settings as SettingsData } from '../app/settings';
 import { Modal } from './Modal';
+import { NameFields } from './Names';
 import { SHORTCUT_HELP } from './shortcuts';
 
 const INDEX_OPTIONS: { value: SettingsData['showIndex']; label: string }[] = [
@@ -30,6 +31,10 @@ export function Settings({ settings, onChange, onClose }: SettingsProps) {
   const set = <K extends keyof SettingsData>(k: K, v: SettingsData[K]) => onChange({ ...settings, [k]: v });
   return (
     <Modal title="Paramètres" onClose={onClose}>
+      <fieldset class="field">
+        <legend>Noms des joueurs</legend>
+        <NameFields names={settings.names} onChange={(names) => set('names', names)} />
+      </fieldset>
       <fieldset class="field">
         <legend>Index dans le coin des cartes</legend>
         <div class="segmented">

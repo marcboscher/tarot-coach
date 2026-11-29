@@ -9,6 +9,7 @@ import { legalActions } from '../../src/engine/game';
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem('tarot-coach/names-asked', '1'); // skip the first-launch « Les joueurs » dialog
   vi.useFakeTimers();
 });
 afterEach(() => {
@@ -214,6 +215,7 @@ describe('App', () => {
     const heldAfter = async (afterTrick: string, waitMs: number) => {
       cleanup();
       localStorage.clear();
+  localStorage.setItem('tarot-coach/names-asked', '1'); // skip the first-launch « Les joueurs » dialog
       localStorage.setItem('tarot-coach/settings', JSON.stringify({ afterTrick }));
       save(newMatch(12345, 3));
       render(<App />);
