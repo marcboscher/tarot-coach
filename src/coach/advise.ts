@@ -84,14 +84,17 @@ function worse(r: RankedAction): string | null {
 }
 
 
-/** Public facts from the InfoSet: trumps, kings, oudlers, voids, points. Empty before a taker is known. */
-export function tracking(info: InfoSet): string[] {
+/**
+ * Public facts from the InfoSet: trumps, kings, oudlers, voids, points. Empty before a taker is known.
+ * `seatName` names the other seats (default: the names given in the settings).
+ */
+export function tracking(info: InfoSet, seatName: (seat: number) => string = (seat) => SEAT_NAMES[seat]): string[] {
   if (info.taker === null) return [];
   const inf = infer(info);
   const chienUnseen = info.contract === 'garde_sans' || info.contract === 'garde_contre';
   const lines = [trumpLine(inf, chienUnseen), kingLine(inf, chienUnseen), oudlerLine(inf)];
   if (info.phase === 'play') lines.push(suitsLine(info));
-  const voids = voidLine(info, inf);
+  const voids = voidLine(info, inf, seatName);
   if (voids) lines.push(voids);
   if (info.phase === 'play') lines.push(pointsLine(info, inf));
   return lines.slice(0, MAX_TRACKING);
@@ -144,7 +147,7 @@ function oudlerName(c: CardId): string {
 }
 
 /** "Est n'a plus de Pique ni d'atout ; Ouest n'a plus de Cœur." */
-function voidLine(info: InfoSet, inf: Inferences): string | null {
+function voidLine(info: InfoSet, inf: Inferences, seatName: (seat: number) => string): string | null {
   const parts: string[] = [];
   for (const seat of [1, 2, 3, 0]) {
     if (seat === info.seat) continue;
@@ -152,7 +155,7 @@ function voidLine(info: InfoSet, inf: Inferences): string | null {
     if (!v || v.size === 0) continue;
     const suits = (['S', 'H', 'D', 'C'] as Suit[]).filter((s) => v.has(s)).map((s) => SUIT_NAMES[s]);
     const items = [...suits.map((s) => `de ${s}`), ...(v.has('T') ? ["d'atout"] : [])];
-    parts.push(seat === 0 ? `Vous n'avez plus ${items.join(' ni ')}` : `${SEAT_NAMES[seat]} n'a plus ${items.join(' ni ')}`);
+    parts.push(seat === 0 ? `Vous n'avez plus ${items.join(' ni ')}` : `${seatName(seat)} n'a plus ${items.join(' ni ')}`);
   }
   return parts.length > 0 ? `${parts.join(' ; ')}.` : null;
 }

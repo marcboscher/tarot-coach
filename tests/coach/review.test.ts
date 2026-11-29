@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { humanAct, isHumanTurn, nextDeal, stepComputer } from '../../src/app/controller';
 import { type DecisionRecord, type Match, newMatch } from '../../src/app/match';
-import { APP_VERSION } from '../../src/app/version';
-import { reportText } from '../../src/coach/report';
 import { NO_DEVIATION, deviates, reviewDeal, reviewLine, sameAction } from '../../src/coach/review';
 import { isKing, isTrump, points, suitOf } from '../../src/engine/cards';
 import { ledSuit } from '../../src/engine/legality';
@@ -184,28 +182,5 @@ describe('cost wording', () => {
   it('a King discarded on a trump lead is "pris", not "coupé"', () => {
     const m = withTrick(base, [{ seat: 1, card: 'T04' }, { seat: 2, card: 'C12' }, { seat: 3, card: 'H07' }, { seat: 0, card: 'H14' }], 1);
     expect(costFor(m)).toBe('Le Roi de Cœur pris par le preneur au pli 1');
-  });
-});
-
-describe('reportText', () => {
-  it('contains the match seed, the deal, the hand and the recommended card', () => {
-    let m = newMatch(4242, 3);
-    while (!(isHumanTurn(m) && m.current.phase === 'play' && !poigneePending(m.current, 0))) {
-      m = m.current.phase === 'redeal' ? nextDeal(m) : isHumanTurn(m) ? humanAct(m, decide(infoSet(m.current, 0)).action) : stepComputer(m);
-    }
-    const d = decide(infoSet(m.current, 0));
-    const advice = { recommended: d.action, why: d.summary, tracking: [] };
-    const text = reportText(m, m.current, advice);
-    if (d.action.type !== 'play') throw new Error('expected a card');
-    expect(text).toContain('Graine de la partie : 4242');
-    expect(APP_VERSION).toMatch(/^\d+\.\d+(\.\d+( \([0-9a-f]{7}\))?|-dev)$/); // from package.json via the Vite define
-    expect(text).toContain(`Version : ${APP_VERSION}`);
-    expect(text).toContain(`Donne : ${m.deals.length + 1}`);
-    expect(text).toContain(`Conseil : ${d.action.card}`);
-    expect(text).toContain('Phase : jeu de la carte');
-    expect(text).not.toMatch(/:(passe|garde|prise)\b/); // bids in French labels
-    expect(reportText(m, m.current, advice, { dealIndex: 4, redeals: 1 })).toContain(`Donne : 5 (graine ${m.current.seed}, redonnes 1)`);
-    expect(text).toContain(m.current.hands[0].join(' '));
-    for (const r of d.summary) expect(text).toContain(r.id);
   });
 });

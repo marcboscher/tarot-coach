@@ -83,8 +83,8 @@ describe('live flag', () => {
   });
 });
 
-describe('Signaler ce conseil', () => {
-  it('copies a text block with the seed and the recommended card, then confirms', async () => {
+describe('Consulter votre IA', () => {
+  it('replaces « Signaler ce conseil »: shows the prompt to review, copies it, and links to three assistants', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     const { m, advised } = deviationAvailable();
@@ -92,15 +92,31 @@ describe('Signaler ce conseil', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Conseil' }));
     const panel = screen.getByRole('dialog', { name: 'Conseil' });
+    expect(within(panel).queryByRole('button', { name: 'Signaler ce conseil' })).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Consulter votre IA' }));
+
+    const view = screen.getByRole('dialog', { name: 'Consulter votre IA' });
+    const box = within(view).getByRole('textbox', { name: 'Texte à copier dans votre IA' }) as HTMLTextAreaElement;
+    expect(box.value).toContain(`Recommandation : Jouer ${withArticle(advised)}.`);
+    // The player may edit the text before copying it: the edited text is what gets copied.
+    fireEvent.input(box, { target: { value: `${box.value}\nMerci !` } });
     await act(async () => {
-      fireEvent.click(within(panel).getByRole('button', { name: 'Signaler ce conseil' }));
+      fireEvent.click(within(view).getByRole('button', { name: 'Copier le texte' }));
       for (let i = 0; i < 5; i++) await Promise.resolve(); // the async copy settles
     });
     expect(writeText).toHaveBeenCalledTimes(1);
-    const text = (writeText.mock.calls[0] as unknown as [string])[0];
-    expect(text).toContain(`Graine de la partie : ${m.seed}`);
-    expect(text).toContain(`Conseil : ${advised}`);
-    expect(within(panel).getByText('Copié')).toBeTruthy();
+    expect((writeText.mock.calls[0] as unknown as [string])[0]).toMatch(/Merci !$/);
+    expect(within(view).getByText('Texte copié')).toBeTruthy();
+
+    const links = within(view).getAllByRole('link');
+    expect(links.map((a) => a.textContent)).toEqual(['ChatGPT', 'Gemini', 'Claude']);
+    for (const a of links) {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('href')).not.toContain('?'); // nothing is put in the address
+    }
+
+    fireEvent.click(within(view).getByRole('button', { name: '← Retour au conseil' }));
+    expect(screen.getByRole('dialog', { name: 'Conseil' })).toBeTruthy();
   });
 });
 

@@ -7,7 +7,8 @@ import { withArticle } from '../strategy/fr';
 import type { Reason } from '../strategy/types';
 import { bidLabel } from './BidPanel';
 import { CardView, type ShowIndex } from './CardView';
-import { CoachIcon, PlanIcon } from './CoachIcon';
+import { AskAi } from './AskAi';
+import { AiIcon, CoachIcon, PlanIcon } from './CoachIcon';
 import { useDialog } from './useDialog';
 
 /** Slide-over on ivory paper (coach screens). */
@@ -119,8 +120,8 @@ export interface AdvicePanelProps {
   showIndex: ShowIndex;
   onClose: () => void;
   onOpenRule: (id: RuleId) => void;
-  /** Text copied by "Signaler ce conseil" (seed, deal, actions, hand, advice). */
-  report?: string;
+  /** The prompt for "Consulter votre IA" (the player's view of the deal and this advice). */
+  aiPrompt?: string;
 }
 
 /** Copies `text`: the Clipboard API, else a selected textarea and the legacy copy command. */
@@ -149,25 +150,16 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function ReportButton({ text }: { text: string }) {
-  const [status, setStatus] = useState<string | null>(null);
-  const copy = async () => setStatus((await copyText(text)) ? 'Copié' : 'Copie impossible');
-  return (
-    <p class="report">
-      <button type="button" class="btn btn--link btn--inline" onClick={copy}>
-        Signaler ce conseil
-      </button>
-      {status && (
-        <span class="report__done" role="status">
-          {status}
-        </span>
-      )}
-    </p>
-  );
-}
-
 /** "Conseil": what to do now, why, what the coach is tracking, and a close alternative. */
-export function AdvicePanel({ advice, showIndex, onClose, onOpenRule, report }: AdvicePanelProps) {
+export function AdvicePanel({ advice, showIndex, onClose, onOpenRule, aiPrompt }: AdvicePanelProps) {
+  const [askAi, setAskAi] = useState(false);
+  if (askAi && aiPrompt) {
+    return (
+      <SlideOver title="Consulter votre IA" icon={<AiIcon />} onClose={onClose}>
+        <AskAi prompt={aiPrompt} copy={copyText} onBack={() => setAskAi(false)} />
+      </SlideOver>
+    );
+  }
   return (
     <SlideOver title="Conseil" onClose={onClose}>
       <ActionView action={advice.recommended} showIndex={showIndex} />
@@ -208,7 +200,14 @@ export function AdvicePanel({ advice, showIndex, onClose, onOpenRule, report }: 
           <p>{advice.alternative.whyWorse}</p>
         </>
       )}
-      {report && <ReportButton text={report} />}
+      {aiPrompt && (
+        <p class="report">
+          <button type="button" class="btn btn--link btn--inline" onClick={() => setAskAi(true)}>
+            <AiIcon />
+            Consulter votre IA
+          </button>
+        </p>
+      )}
     </SlideOver>
   );
 }

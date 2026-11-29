@@ -4,7 +4,7 @@ import { type Settings as SettingsData, loadSettings, namesAsked, saveSettings }
 import { setSeatNames } from '../engine/seats';
 import { type Advice, advise, explainMove, handPlan } from '../coach/coach';
 import { tracking } from '../coach/advise';
-import { type ReportAt, reportText } from '../coach/report';
+import { aiPrompt } from '../coach/aiPrompt';
 import { deviates, reviewDeal } from '../coach/review';
 import { withArticle } from '../strategy/fr';
 import type { CardId } from '../engine/cards';
@@ -72,7 +72,6 @@ export function App() {
     setFlag({
       state: before,
       advice: { recommended: last.coachAction, why: last.coachReasons, tracking: tracking(infoSet(before, 0)) },
-      at: { dealIndex: last.dealIndex, redeals: match.redeals },
     });
   }, [match.decisions.length]);
   useEffect(() => {
@@ -223,7 +222,7 @@ export function App() {
           showIndex={settings.showIndex}
           onClose={() => setAdviceOpen(false)}
           onOpenRule={openRule}
-          report={reportText(match, s, current)}
+          aiPrompt={aiPrompt(infoSet(s, 0), current, planAvailable ? handPlan(infoSet(s, 0)) : undefined)}
         />
       )}
       {flagged && (
@@ -232,7 +231,7 @@ export function App() {
           showIndex={settings.showIndex}
           onClose={() => setFlagged(null)}
           onOpenRule={openRule}
-          report={reportText(match, flagged.state, flagged.advice, flagged.at)}
+          aiPrompt={aiPrompt(infoSet(flagged.state, 0), flagged.advice)}
         />
       )}
       {lastOpen && (
@@ -285,7 +284,7 @@ export function App() {
 /** How long the live flag stays on screen. */
 const FLAG_MS = 6000;
 
-type RecordedAdvice = { state: GameState; advice: Advice; at: ReportAt };
+type RecordedAdvice = { state: GameState; advice: Advice };
 
 const DECISION_PHASES = new Set<GameState['phase']>(['bidding', 'ecart', 'announce', 'play']);
 

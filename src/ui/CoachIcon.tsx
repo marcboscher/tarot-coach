@@ -104,3 +104,27 @@ export function ContinueIcon({ size = '1.15em' }: { size?: string }) {
     </svg>
   );
 }
+
+/** "Consulter votre IA": a speech bubble with a small sparkle (a conversation with an assistant). */
+export function AiIcon({ size = '1.15em' }: { size?: string }) {
+  return (
+    <svg
+      class="coach-icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {/* Bubble */}
+      <path d="M20 12.5c0 3.6-3.6 6.5-8 6.5-1.1 0-2.2-.2-3.1-.5L4 20l1.3-3.6C4.5 15.3 4 14 4 12.5 4 8.9 7.6 6 12 6" />
+      {/* Sparkle */}
+      <path d="M18 2.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3Z" fill="currentColor" stroke-width="1.2" />
+    </svg>
+  );
+}

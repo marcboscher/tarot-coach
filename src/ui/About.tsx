@@ -24,6 +24,11 @@ export function About({ onClose }: { onClose: () => void }) {
       <p>Rédigées avec nos propres mots, d'après le règlement officiel de la Fédération Française de Tarot (FFT).</p>
       <h3>Polices</h3>
       <p>Playfair Display et EB Garamond, sous licence SIL Open Font License.</p>
+      <h3>Logos</h3>
+      <p>
+        Logos de ChatGPT, Gemini et Claude d'après LobeHub Icons (licence MIT), pour les liens vers ces services ; les marques appartiennent à leurs
+        propriétaires.
+      </p>
       <h3>Licence</h3>
       <p>
         © 2026 Marc Boscher. Code sous licence MIT ; les cartes (domaine public) et les polices (OFL) gardent leur propre licence.

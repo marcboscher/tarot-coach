@@ -119,3 +119,62 @@
   align-items: center;
   gap: 8px;
 }
+
+/* ---------- Consulter votre IA ---------- */
+.report .coach-icon {
+  margin-right: 6px;
+}
+.askai__back {
+  margin: 2px 0 6px;
+}
+.askai__intro,
+.askai__step {
+  margin: 8px 0;
+}
+.askai__text {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 220px;
+  padding: 10px 12px;
+  resize: vertical;
+  font: 15px/1.4 var(--font-body, inherit);
+  color: var(--ink);
+  background: #fffdf7;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+}
+.askai__text:focus-visible {
+  outline: 2px solid var(--gilt-dark);
+  outline-offset: 1px;
+}
+.askai__copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 12px 0;
+}
+.askai__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 6px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.askai__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-decoration: none;
+}
+.askai__link svg {
+  flex: none;
+  font-size: 22px;
+}
+.askai__note {
+  font-size: 15px;
+  color: var(--ink-soft);
+}
