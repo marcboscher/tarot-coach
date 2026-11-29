@@ -19,13 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party content in this repository is NOT covered by the license above:
-
-- Card images (public/cards/): scans of the 1898 B.-P. Grimaud "Tarot nouveau",
-  Bibliothèque nationale de France (Gallica, ark:/12148/btv1b10510159t), via
-  Wikimedia Commons — public domain.
-- Cormorant Garamond font (bundled via @fontsource/cormorant-garamond) —
-  SIL Open Font License 1.1.

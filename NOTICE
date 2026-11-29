@@ -1,0 +1,7 @@
+Third-party content in this repository is NOT covered by the license above:
+
+- Card images (public/cards/): scans of the 1898 B.-P. Grimaud "Tarot nouveau",
+  Bibliothèque nationale de France (Gallica, ark:/12148/btv1b10510159t), via
+  Wikimedia Commons — public domain.
+- Cormorant Garamond font (bundled via @fontsource/cormorant-garamond) —
+  SIL Open Font License 1.1.
