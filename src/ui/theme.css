@@ -21,6 +21,24 @@
   --suit-black: #1d1a17;
   --danger: #a5301f;
   --ok: #4f8a4b;
+  /* the player's tray: oxblood leather */
+  --leather-900: #2b0f11;
+  --leather-700: #4c1b1e;
+  --leather-500: #6d2a2b;
+
+  /* shape and depth, shared by plates, panels and dialogs */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --hairline: rgba(170, 126, 44, 0.6); /* gilt hairline on ivory */
+  --paper: linear-gradient(180deg, #fcf8ee, var(--ivory));
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-2: 0 1px 1px rgba(0, 0, 0, 0.25), 0 4px 10px rgba(0, 0, 0, 0.35);
+  --shadow-3: 0 2px 4px rgba(0, 0, 0, 0.3), 0 14px 34px rgba(0, 0, 0, 0.5);
+
+  /* Textures: tiny inline SVG noise, tiled (no image files). Fine grain for felt and leather, long grain for wood. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 -.12'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-wood: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='120'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .32' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .7 0 0 0 -.2'/%3E%3C/filter%3E%3Crect width='400' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
 
   /* card geometry: ratio of the generated images (480 x 850) */
   --card-ratio: 480 / 850;
@@ -28,12 +46,48 @@
   --card-w-trick: clamp(64px, 9vw, 96px); /* ~84px */
   --card-w-small: 48px;
   --card-radius: 4%;
-  --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  /* a card lying on cloth: a thin edge, a tight contact shadow and a soft one */
+  --card-shadow: 0 0 0 0.5px rgba(40, 25, 10, 0.4), 0 1px 1px rgba(0, 0, 0, 0.3), 0 3px 8px rgba(0, 0, 0, 0.32);
 
-  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --font-ui: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
   /* card index pill: a plain sans for instant legibility */
   --font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/*
+ * Type pairings, switchable for review with ?font=a|b|c (see fontChoice.ts). All bundled (@fontsource, OFL).
+ * --fsa-*: font-size-adjust, so that a face with a tall x-height keeps the sizes the layout was drawn for.
+ */
+/* b (default): Playfair Display titles, EB Garamond text — a true book face: legible at small sizes on a tablet. */
+:root,
+:root[data-font='b'] {
+  --font-display: 'Playfair Display', 'EB Garamond', Georgia, 'Times New Roman', serif;
+  --font-ui: 'EB Garamond', Georgia, 'Times New Roman', serif;
+  --display-weight: 700;
+  --display-tracking: 0;
+  --fsa-display: 0.45;
+  --fsa-ui: none;
+}
+/* a: Cormorant Garamond everywhere (the look before this proposal). */
+:root[data-font='a'] {
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --display-weight: 700;
+  --display-tracking: 0;
+  --fsa-display: none;
+  --fsa-ui: none;
+}
+/* c: IM Fell English titles (an old printer's face, one weight), Libre Baskerville text (wide, sturdy). */
+:root[data-font='c'] {
+  --font-display: 'IM Fell English', 'Libre Baskerville', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Libre Baskerville', Georgia, 'Times New Roman', serif;
+  --display-weight: 400;
+  --display-tracking: 0.01em;
+  --fsa-display: 0.47;
+  --fsa-ui: 0.47;
+}
+/* The `font` shorthand resets font-size-adjust: for this wide face, put it back everywhere but on the system-font pills. */
+:root[data-font='c'] *:not(.card__index):not(kbd):not(.plate__dealer) {
+  font-size-adjust: 0.47 !important;
 }
 
 .card {
@@ -83,6 +137,7 @@
   border: 1px solid var(--ivory-dark);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   font: 700 clamp(12px, calc(var(--card-w) * 0.2), 22px) / 1.25 var(--font-body);
+  font-size-adjust: none;
   white-space: nowrap;
   pointer-events: none;
 }

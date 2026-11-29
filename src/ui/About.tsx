@@ -22,8 +22,8 @@ export function About({ onClose }: { onClose: () => void }) {
       </p>
       <h3>Règles</h3>
       <p>Rédigées avec nos propres mots, d'après le règlement officiel de la Fédération Française de Tarot (FFT).</p>
-      <h3>Police</h3>
-      <p>Cormorant Garamond, sous licence SIL Open Font License.</p>
+      <h3>Polices</h3>
+      <p>Playfair Display, EB Garamond, Cormorant Garamond, Libre Baskerville et IM Fell English, sous licence SIL Open Font License.</p>
       <h3>Licence</h3>
       <p>
         © 2026 Marc Boscher. Code sous licence MIT ; les cartes (domaine public) et la police (OFL) gardent leur propre licence.
