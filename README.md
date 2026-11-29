@@ -4,11 +4,9 @@ Jeu de tarot à 4 joueurs (règles FFT) contre l'ordinateur, avec un coach qui a
 
 *English: a 4-player French Tarot game (FFT rules) against the computer, with a built-in coach. Installable as an offline PWA.*
 
-## Jouer / installer sur iPad
+## Jouer
 
-1. Ouvrir le lien du jeu dans Safari.
-2. Partager → « Sur l'écran d'accueil ».
-3. Lancer l'icône « Tarot » : le jeu fonctionne ensuite hors ligne.
+https://marcboscher.github.io/tarot-coach/
 
 ## Comment jouer
 
