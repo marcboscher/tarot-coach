@@ -109,17 +109,34 @@ function useDealing(dealId: string | undefined, count: number): boolean {
 /** The hand closing up after cards leave it: short, so it never lags behind play. */
 export const CLOSE_UP_MS = 200;
 
+type Snapshot = Map<string, { x: number; y: number; t: string }>;
+
+/** Position on the page from the offset chain: layout only, unaffected by the fan's rotation or any animation. */
+function layoutPos(el: HTMLElement): { x: number; y: number } {
+  let x = 0;
+  let y = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) {
+    x += e.offsetLeft;
+    y += e.offsetTop;
+  }
+  return { x, y };
+}
+
+/**
+ * Where the player's cards last were. Shared by every Hand, because a panel change (the écart validated,
+ * the chelem question answered) swaps one Hand for another while the cards stay.
+ */
+let lastHand: Snapshot = new Map();
+
 /**
  * When cards leave the hand (and none arrive), the others glide to their new place and tilt instead of jumping (FLIP).
- * Positions come from offsetLeft/offsetTop, which ignore the fan's rotation; the fan transform is animated alongside.
  */
 function useCloseUp(ref: { current: HTMLElement | null }) {
-  const prev = useRef<Map<string, { x: number; y: number; t: string }>>(new Map());
   useLayoutEffect(() => {
     const slots = [...(ref.current?.querySelectorAll<HTMLElement>('.hand__slot') ?? [])];
-    const now = new Map(slots.map((el) => [el.dataset.card ?? '', { x: el.offsetLeft, y: el.offsetTop, t: el.style.transform }]));
-    const before = prev.current;
-    prev.current = now;
+    const now: Snapshot = new Map(slots.map((el) => [el.dataset.card ?? '', { ...layoutPos(el), t: el.style.transform }]));
+    const before = lastHand;
+    lastHand = now;
     const removed = [...before.keys()].some((c) => !now.has(c));
     const added = [...now.keys()].some((c) => !before.has(c));
     if (!removed || added || reducedMotion()) return;

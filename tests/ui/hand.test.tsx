@@ -96,4 +96,19 @@ describe('Hand closing up', () => {
       Element.prototype.animate = orig;
     }
   });
+
+  it('closes up across a panel change too: the écart hand is replaced by the play hand', () => {
+    const animate = vi.fn();
+    const orig = Element.prototype.animate;
+    Element.prototype.animate = animate as unknown as typeof orig;
+    try {
+      const props = { onOpenRule: () => {}, showIndex: 'auto' as const };
+      render(<Hand cards={HAND} onToggle={() => {}} {...props} />);
+      cleanup(); // the écart panel goes away with its hand
+      render(<Hand cards={HAND.filter((c) => c !== 'H03' && c !== 'S02')} {...props} />);
+      expect(animate).toHaveBeenCalled();
+    } finally {
+      Element.prototype.animate = orig;
+    }
+  });
 });
