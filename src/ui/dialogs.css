@@ -13,11 +13,16 @@
 }
 .popover {
   width: min(100%, 440px);
-  padding: 14px 18px 8px;
-  background: linear-gradient(180deg, #fbf6ea, var(--ivory));
-  border: 2px solid var(--gilt);
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 16px 20px 8px;
+  background: var(--paper);
+  border: 1px solid var(--gilt-dark);
+  border-radius: var(--r-md);
+  box-shadow:
+    inset 0 0 0 3px #fbf6ea,
+    inset 0 0 0 4px var(--hairline),
+    var(--shadow-3);
 }
 .popover__msg {
   margin: 0;
@@ -53,13 +58,15 @@
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #fbf6ea, var(--ivory));
-  border: 2px solid var(--gilt);
-  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid var(--gilt-dark);
+  border-radius: var(--r-lg);
   box-shadow:
-    0 0 0 5px var(--ivory),
-    0 0 0 6px var(--gilt-dark),
-    0 16px 40px rgba(0, 0, 0, 0.6);
+    inset 0 0 0 3px #fbf6ea,
+    inset 0 0 0 4px var(--hairline),
+    0 0 0 4px var(--ivory),
+    0 0 0 5px var(--gilt-dark),
+    var(--shadow-3);
 }
 .modal--wide {
   width: min(100%, 760px);
@@ -69,15 +76,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 12px 6px 20px;
-  border-bottom: 1px solid var(--ivory-dark);
+  padding: 14px 12px 8px 22px;
+  border-bottom: 1px solid var(--hairline);
 }
 .modal__head h2 {
   font-size: 26px;
+  color: var(--gilt-dark);
 }
 .modal__body {
-  padding: 10px 20px 14px;
-  overflow: auto;
+  padding: 12px 22px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: break-word;
   -webkit-overflow-scrolling: touch;
 }
 .modal__body h3 {
@@ -92,8 +102,8 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  padding: 10px 16px 14px;
-  border-top: 1px solid var(--ivory-dark);
+  padding: 10px 18px 16px;
+  border-top: 1px solid var(--hairline);
 }
 
 .toast {
@@ -108,11 +118,11 @@
   max-width: 90vw;
   padding: 12px 18px;
   border: 1px solid var(--danger);
-  border-radius: 10px;
-  background: var(--ivory);
+  border-radius: var(--r-md);
+  background: var(--paper);
   color: var(--danger);
   font-weight: 700;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-3);
 }
 
 /* Live flag: the coach would have played another card (non-blocking, above the hand). */
@@ -185,8 +195,15 @@
   align-items: center;
   padding: 6px 4px;
   border: 1px solid var(--ivory-dark);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.4);
+  min-width: 0;
+}
+.summary__players li > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .summary__players li.is-taker {
   border-color: var(--gilt);
@@ -253,6 +270,8 @@
 .scores th {
   text-align: left;
   font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size-adjust: var(--fsa-display);
 }
 .scores th.num {
   text-align: right;
@@ -321,7 +340,7 @@
   display: flex;
   flex-direction: column;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: linear-gradient(180deg, #fbf6ea, var(--ivory));
+  background: var(--paper);
 }
 .screen__head {
   flex: none;
@@ -330,8 +349,12 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 16px;
-  border-bottom: 2px solid var(--gilt);
-  background: linear-gradient(180deg, #f8f1e0, var(--ivory-dark));
+  border-bottom: 1px solid var(--gilt-dark);
+  background: linear-gradient(180deg, #f9f3e3, var(--ivory-dark));
+  box-shadow:
+    inset 0 -3px 0 -1px var(--gilt),
+    inset 0 -4px 0 -1px rgba(255, 250, 235, 0.9),
+    inset 0 -5px 0 -1px var(--hairline);
 }
 .screen__head h1 {
   font-size: 28px;
@@ -422,4 +445,124 @@
   font-size: 14px;
   font-style: italic;
   opacity: 0.8;
+}
+
+/* ---------- keyboard shortcuts (Paramètres) ---------- */
+.keys {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+}
+.keys__list {
+  margin: 6px 0 0;
+  display: grid;
+  gap: 6px;
+}
+.keys__row {
+  display: grid;
+  grid-template-columns: minmax(9.5em, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+}
+.keys__row dt,
+.keys__row dd {
+  margin: 0;
+}
+.keys kbd {
+  display: inline-block;
+  min-width: 1.9em;
+  padding: 3px 7px;
+  border: 1px solid var(--gilt-dark);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: #fffaf0;
+  font: 600 13px/1.2 var(--font-body);
+  font-size-adjust: none;
+  text-align: center;
+}
+/* No keyboard on a phone or a bare tablet. */
+@media (hover: none) and (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+}
+
+/* ---------- narrow screens: dialogs use the whole width, nothing scrolls sideways ---------- */
+@media (max-width: 560px) {
+  .popover-backdrop {
+    padding: 10px;
+  }
+  .modal-backdrop {
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+  .modal__head {
+    padding: 10px 8px 6px 14px;
+  }
+  .modal__head h2 {
+    font-size: 22px;
+  }
+  .modal__body {
+    padding: 10px 14px 12px;
+  }
+  .modal__actions {
+    padding: 8px 12px 12px;
+  }
+  .modal__actions .btn {
+    flex: 1 1 auto;
+  }
+  .summary__lead {
+    font-size: 18px;
+  }
+  .summary__lines td,
+  .scores td,
+  .scores th {
+    padding: 6px 4px;
+  }
+  .summary__players {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scores {
+    font-size: 16px;
+  }
+  .segmented label {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 10px;
+  }
+  .screen__head {
+    padding: 6px 10px;
+  }
+  .screen__head h1 {
+    font-size: 22px;
+  }
+  .rule {
+    padding: 12px 4px;
+  }
+  .rule h2 {
+    font-size: 23px;
+  }
+  .rule p,
+  .rule li {
+    font-size: 18px;
+  }
+  .lasttrick {
+    gap: 4px;
+  }
+}
+/* A phone in landscape: dialogs may use the full height. */
+@media (max-height: 480px) {
+  .modal-backdrop,
+  .popover-backdrop {
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .modal__head {
+    padding-top: 6px;
+    padding-bottom: 4px;
+  }
+  .modal__actions {
+    padding-top: 6px;
+    padding-bottom: 8px;
+  }
 }

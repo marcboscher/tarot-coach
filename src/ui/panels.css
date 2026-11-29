@@ -2,17 +2,20 @@
 
 /* ---------- panels ---------- */
 .panel {
-  width: min(100%, 900px);
+  width: min(100%, 980px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  padding: 8px 14px;
-  background: linear-gradient(180deg, rgba(250, 244, 230, 0.97), rgba(226, 213, 184, 0.97));
-  border: 1px solid var(--gilt);
-  border-radius: 12px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  padding: 8px 16px;
+  background: linear-gradient(180deg, #fcf8ee, var(--ivory-dark));
+  border: 1px solid var(--gilt-dark);
+  border-radius: var(--r-md);
+  box-shadow:
+    inset 0 0 0 2px #fbf6ea,
+    inset 0 0 0 3px var(--hairline),
+    var(--shadow-2);
 }
 .panel__text {
   flex: 1 1 300px;
@@ -35,4 +38,54 @@
 }
 .panel__buttons--small {
   margin-top: 6px;
+}
+
+/* Narrow screens: the text takes a line of its own, the choices share the next one. */
+@media (max-width: 760px) {
+  .panel {
+    padding: 6px 10px 8px;
+    gap: 6px 10px;
+  }
+  .panel__text {
+    flex-basis: 100%;
+    font-size: 17px;
+  }
+  .panel__title {
+    font-size: 20px;
+  }
+  .panel__buttons {
+    flex: 1 1 100%;
+  }
+  .panel__buttons .btn,
+  .panel > .btn {
+    flex: 1 1 auto;
+    padding: 0 10px;
+  }
+}
+/* A phone in landscape: one compact line when it fits. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .panel__text {
+    flex: 1 1 200px;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  /* the bid panel keeps its title and its buttons on one line (the rule stays one tap away, in « Règles ») */
+  .panel[aria-label='Enchères'] .panel__text {
+    flex: 0 1 auto;
+  }
+  .panel[aria-label='Enchères'] .panel__text p {
+    display: none;
+  }
+  .panel .btn {
+    padding: 0 12px;
+  }
+  .panel__title {
+    font-size: 17px;
+  }
+  .panel__buttons {
+    flex: 0 1 auto;
+  }
+  .panel .btn {
+    font-size: 16px;
+  }
 }
