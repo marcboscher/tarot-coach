@@ -82,17 +82,19 @@ Le joueur qui fait l'enchère la plus haute devient le **preneur**. Il joue seul
     id: 'regle.contrats',
     title: 'Les contrats',
     body: `Du plus faible au plus fort :
-- **Prise** (×1) : le chien est montré à tous, le preneur le prend en main puis fait son écart.
-- **Garde** (×2) : même déroulement que la Prise, mais avec un gain (ou une perte) doublé.
+- **Petite** (×1) : le chien est montré à tous, le preneur le prend en main puis fait son écart.
+- **Garde** (×2) : même déroulement que la Petite, mais avec un gain (ou une perte) doublé.
 - **Garde Sans le chien** (×4) : le chien reste caché et compte pour le preneur.
 - **Garde Contre le chien** (×6) : le chien reste caché et compte pour les défenseurs.
 
-Le multiplicateur s'applique au score de la donne : plus le contrat est ambitieux, plus il rapporte (ou coûte).`,
+Le multiplicateur s'applique au score de la donne : plus le contrat est ambitieux, plus il rapporte (ou coûte).
+
+**Petite ou Prise ?** C'est le même contrat. Le règlement officiel de la FFT l'appelle **Prise** ; le nom traditionnel, encore très répandu autour des tables, est **Petite**. Cette application emploie « Petite ». Les autres noms (Garde, Garde Sans, Garde Contre) sont les mêmes partout.`,
   },
   {
     id: 'regle.chien',
     title: 'Le chien',
-    body: `Après une Prise ou une Garde, le preneur **retourne le chien** : les 6 cartes sont visibles de tous. Il les ajoute ensuite à sa main, qui passe à 24 cartes.
+    body: `Après une Petite ou une Garde, le preneur **retourne le chien** : les 6 cartes sont visibles de tous. Il les ajoute ensuite à sa main, qui passe à 24 cartes.
 
 Sur une Garde Sans, le chien n'est pas montré et reste à l'abri des regards : ses points reviennent au preneur, et un bout qui s'y trouve compte pour lui.
 
@@ -101,7 +103,7 @@ Sur une Garde Contre, le chien n'est pas montré non plus, mais ses points revie
   {
     id: 'regle.ecart',
     title: "L'écart",
-    body: `L'écart ne concerne que la **Prise** et la **Garde**. Le preneur écarte **6 cartes** face cachée pour revenir à 18. Ces cartes comptent dans son tas final.
+    body: `L'écart ne concerne que la **Petite** et la **Garde**. Le preneur écarte **6 cartes** face cachée pour revenir à 18. Ces cartes comptent dans son tas final.
 
 Il est interdit d'écarter un **Roi** ou un **bout** (Petit, 21, Excuse).
 

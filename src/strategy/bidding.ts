@@ -50,7 +50,7 @@ const CHIEN: Record<Contract, string> = {
 
 const VS_PREVIOUS: Record<Contract, string> = {
   prise: 'Au lieu de passer, vous jouez seul contre trois pour au moins 25 points par défenseur, et vous profitez du chien.',
-  garde: 'Mêmes conditions de gain que la Prise, mais tout compte double : plus de gain si vous réussissez, plus de perte si vous chutez.',
+  garde: 'Mêmes conditions de gain que la Petite, mais tout compte double : plus de gain si vous réussissez, plus de perte si vous chutez.',
   garde_sans: "Pas d'écart : les points du chien comptent pour vous, mais vos 18 cartes doivent tenir seules, pour un enjeu doublé (×4).",
   garde_contre: "Le chien passe à la défense : il faut faire vos points sans lui, pour l'enjeu le plus lourd (×6).",
 };
@@ -187,7 +187,7 @@ export function bidAdvice(info: InfoSet): BidAdvice {
     const penalized = score + adjustments.filter((r) => r.weight < 0).reduce((s, r) => s + r.weight, 0);
     const reach = c === 'garde' && !weakPetit && priorBids.length === 0 && penalized < threshold && penalized >= threshold - GARDE_REACH;
     if (reach) {
-      adjust('BID-02', 'Votre main est proche de la Garde : la Prise paie moitié moins pour les mêmes conditions de gain, préférez la Garde', GARDE_REACH, 'disputed', 'regle.score');
+      adjust('BID-02', 'Votre main est proche de la Garde : la Petite paie moitié moins pour les mêmes conditions de gain, préférez la Garde', GARDE_REACH, 'disputed', 'regle.score');
     }
     const adjusted = score + adjustments.reduce((s, r) => s + r.weight, 0);
     row.adjusted = adjusted;
@@ -231,7 +231,7 @@ export function bidAdvice(info: InfoSet): BidAdvice {
 
     // Explanations that do not change the verdict.
     if (c === 'prise') {
-      add('BID-02', 'Certains joueurs évitent la Prise : elle paie moitié moins que la Garde pour les mêmes conditions et annonce une main moyenne. Elle reste un bon choix pour apprendre.', 0, 'disputed', 'regle.score');
+      add('BID-02', 'Certains joueurs évitent la Petite : elle paie moitié moins que la Garde pour les mêmes conditions et annonce une main moyenne. Elle reste un bon choix pour apprendre.', 0, 'disputed', 'regle.score');
       if (f.oudlers >= 2 && adjusted < BID_THRESHOLDS.prise) {
         add('MIS-01', `${pl(f.oudlers, 'bout')} ne suffisent pas : ils baissent l'objectif, mais ce sont les atouts et une longue qui font les points.`, -1, 'sourced', 'regle.points');
       }
@@ -265,7 +265,7 @@ export function bidAdvice(info: InfoSet): BidAdvice {
   // Same BID-02 message on the Prise row when the Garde row applies it.
   if (rows[1].reasons.some((r) => r.id === 'BID-02')) {
     const note = rows[0].reasons.find((r) => r.id === 'BID-02');
-    if (note) note.text = 'Avis partagés sur la Prise : elle paie moitié moins que la Garde pour les mêmes conditions de gain. Votre main étant proche de la Garde, la Garde est conseillée.';
+    if (note) note.text = 'Avis partagés sur la Petite : elle paie moitié moins que la Garde pour les mêmes conditions de gain. Votre main étant proche de la Garde, la Garde est conseillée.';
   }
 
   const recommended = pickRecommended(rows);

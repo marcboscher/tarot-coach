@@ -44,7 +44,7 @@ describe('coach UI', () => {
     expect(rows).toHaveLength(5);
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringMatching(/^Passe/),
-      expect.stringMatching(/^Prise×1/),
+      expect.stringMatching(/^Petite×1/),
       expect.stringMatching(/^Garde×2/),
       expect.stringMatching(/^Garde Sans×4/),
       expect.stringMatching(/^Garde Contre×6/),

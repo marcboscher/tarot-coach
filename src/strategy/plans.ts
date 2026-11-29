@@ -371,5 +371,5 @@ export function handPlan(info: InfoSet): HandPlan {
 
 /** Lower-case the first letter unless it starts a proper noun or a card ("Petit", "Roi"…). */
 function lowerFirst(s: string): string {
-  return /^(Petit|Roi|Dame|Cavalier|Valet|Excuse|Pique|Cœur|Carreau|Trèfle|Garde|Prise)\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
+  return /^(Petit|Roi|Dame|Cavalier|Valet|Excuse|Pique|Cœur|Carreau|Trèfle|Garde|Prise|Petite)\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
 }

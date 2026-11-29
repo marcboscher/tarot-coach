@@ -108,7 +108,7 @@ describe('App', () => {
     }
     const s = load()!.current;
     expect(s.phase).toBe('ecart');
-    expect(screen.getByText(/prend \((Prise|Garde)\) : voici le chien\./)).toBeTruthy();
+    expect(screen.getByText(/prend \((Petite|Garde)\) : voici le chien\./)).toBeTruthy();
 
     await act(() => void vi.advanceTimersByTime(60_000));
     expect(load()!.current.phase).toBe('ecart'); // no écart until acknowledged

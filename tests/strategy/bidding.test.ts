@@ -229,7 +229,7 @@ describe('bidAdvice', () => {
     expect(weak).not.toMatch(/0 bout|dont 0 gros/);
     // 5 big trumps but no Petit: never mention protecting it.
     const noPetit = all(['T21', 'T20', 'T19', 'T18', 'T17', 'T10', 'T07', 'EX', 'H14', 'H13', 'H10', 'H09', 'H08', 'S14', 'S02', 'D02', 'D03', 'C02']);
-    expect(noPetit).not.toMatch(/Petit/);
+    expect(noPetit).not.toMatch(/\bPetit\b/); // the trump, not the Petite contract
     expect(all(STRONG)).not.toMatch(/[01],\d atouts/);
     expect(row(bidAdvice(info(STRONG)), 'garde_sans').vsPrevious).toMatch(/^Pas d'écart/);
   });

@@ -9,7 +9,7 @@ export const MULT: Record<Contract, number> = { prise: 1, garde: 2, garde_sans: 
 export const NEEDED = [56, 51, 41, 36] as const;
 
 const LABELS: Record<Contract, string> = {
-  prise: 'Prise',
+  prise: 'Petite',
   garde: 'Garde',
   garde_sans: 'Garde Sans',
   garde_contre: 'Garde Contre',
