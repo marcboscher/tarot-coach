@@ -7,18 +7,18 @@ import { withArticle } from '../strategy/fr';
 import type { Reason } from '../strategy/types';
 import { bidLabel } from './BidPanel';
 import { CardView, type ShowIndex } from './CardView';
-import { CoachIcon } from './CoachIcon';
+import { CoachIcon, PlanIcon } from './CoachIcon';
 import { useDialog } from './useDialog';
 
 /** Slide-over on ivory paper (coach screens). */
-function SlideOver({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
+function SlideOver({ title, icon = <CoachIcon />, onClose, children }: { title: string; icon?: ComponentChildren; onClose: () => void; children: ComponentChildren }) {
   const ref = useDialog<HTMLDivElement>(onClose);
   return (
     <div class="slideover-backdrop" onClick={onClose}>
       <div ref={ref} tabIndex={-1} class="slideover" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <header class="slideover__head">
           <h2>
-            <CoachIcon />
+            {icon}
             {title}
           </h2>
           <button type="button" class="btn btn--quiet btn--icon" aria-label="Fermer" onClick={onClose}>
@@ -55,7 +55,7 @@ export interface CoachPanelProps {
 /** The coach's game plan for this hand. */
 export function CoachPanel({ plan, onClose, onOpenRule }: CoachPanelProps) {
   return (
-    <SlideOver title="Plan de jeu" onClose={onClose}>
+    <SlideOver title="Plan de jeu" icon={<PlanIcon />} onClose={onClose}>
       <p class="plan__title">{plan.title}</p>
       <details class="plan__strength">
         <summary>Force de la main : {plan.strength.points} points</summary>
