@@ -48,5 +48,7 @@ export default defineConfig({
   ],
   test: {
     environment: 'node',
+    // Local agent worktrees live under .claude/; never run their copies of the tests.
+    exclude: ['**/node_modules/**', '**/dist/**', '.claude/**'],
   },
 });
