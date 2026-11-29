@@ -3,7 +3,7 @@ import type { CardId } from '../engine/cards';
 import { type Forbidden, type Played, legalPlays } from '../engine/legality';
 import type { RuleId } from '../rules/rulebook';
 import { CardView, type ShowIndex } from './CardView';
-import { launchFrom } from './flight';
+import { launchFrom, reducedMotion } from './flight';
 import { RulePopover } from './RulePopover';
 
 /** Minimum visible width of each overlapped card (touch target). */
@@ -106,11 +106,47 @@ function useDealing(dealId: string | undefined, count: number): boolean {
   return dealing !== null && dealing === dealId;
 }
 
+/** The hand closing up after cards leave it: short, so it never lags behind play. */
+export const CLOSE_UP_MS = 200;
+
+/**
+ * When cards leave the hand (and none arrive), the others glide to their new place and tilt instead of jumping (FLIP).
+ * Positions come from offsetLeft/offsetTop, which ignore the fan's rotation; the fan transform is animated alongside.
+ */
+function useCloseUp(ref: { current: HTMLElement | null }) {
+  const prev = useRef<Map<string, { x: number; y: number; t: string }>>(new Map());
+  useLayoutEffect(() => {
+    const slots = [...(ref.current?.querySelectorAll<HTMLElement>('.hand__slot') ?? [])];
+    const now = new Map(slots.map((el) => [el.dataset.card ?? '', { x: el.offsetLeft, y: el.offsetTop, t: el.style.transform }]));
+    const before = prev.current;
+    prev.current = now;
+    const removed = [...before.keys()].some((c) => !now.has(c));
+    const added = [...now.keys()].some((c) => !before.has(c));
+    if (!removed || added || reducedMotion()) return;
+    for (const el of slots) {
+      const b = before.get(el.dataset.card ?? '');
+      const n = now.get(el.dataset.card ?? '');
+      if (!b || !n || typeof el.animate !== 'function') continue;
+      const dx = b.x - n.x;
+      const dy = b.y - n.y;
+      if (!dx && !dy && b.t === n.t) continue;
+      el.animate(
+        [
+          { translate: `${dx}px ${dy}px`, transform: b.t },
+          { translate: '0px 0px', transform: n.t },
+        ],
+        { duration: CLOSE_UP_MS, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
+      );
+    }
+  });
+}
+
 export function Hand({ cards, trick, onPlay, forbidden, selected, onToggle, marked, advised, onOpenRule, showIndex, dealId }: HandProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { width, vw, vh } = useViewport(ref);
   const [explain, setExplain] = useState<Forbidden | null>(null);
   const dealing = useDealing(dealId, cards.length);
+  useCloseUp(ref);
 
   const interactive = !!(onPlay || onToggle);
   const blocked: Record<CardId, Forbidden> = forbidden ?? (onPlay && trick ? legalPlays(cards, trick).forbidden : {});

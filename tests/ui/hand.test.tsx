@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CardId } from '../../src/engine/cards';
 import type { Played } from '../../src/engine/legality';
 import type { RuleId } from '../../src/rules/rulebook';
-import { Hand, MIN_STRIP, handCardWidth, handLayout } from '../../src/ui/Hand';
+import { CLOSE_UP_MS, Hand, MIN_STRIP, handCardWidth, handLayout } from '../../src/ui/Hand';
 import { Rulebook } from '../../src/ui/Rulebook';
 
 afterEach(cleanup);
@@ -71,4 +71,29 @@ describe('handLayout', () => {
       });
     }
   }
+});
+
+describe('Hand closing up', () => {
+  it('when a card leaves the hand, the others glide to their new place; a new deal does not animate', () => {
+    const animate = vi.fn();
+    const orig = Element.prototype.animate;
+    Element.prototype.animate = animate as unknown as typeof orig;
+    try {
+      const props = { onOpenRule: () => {}, showIndex: 'auto' as const };
+      const { rerender } = render(<Hand cards={HAND} {...props} />);
+      expect(animate).not.toHaveBeenCalled();
+
+      rerender(<Hand cards={HAND.filter((c) => c !== 'H03')} {...props} />);
+      expect(animate).toHaveBeenCalled();
+      const [frames, opts] = animate.mock.calls[0];
+      expect(frames[1]).toMatchObject({ translate: '0px 0px' });
+      expect(opts.duration).toBe(CLOSE_UP_MS);
+
+      animate.mockClear();
+      rerender(<Hand cards={['T01', 'T02', 'T03', 'T04', 'T06']} {...props} />);
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.animate = orig;
+    }
+  });
 });
