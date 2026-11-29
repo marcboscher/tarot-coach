@@ -26,4 +26,13 @@ describe('rulebook', () => {
     expect(rule('regle.poignee').body).toContain('40');
     expect(rule('regle.petit-au-bout').body).toContain('10');
   });
+
+  it('calls the ×1 contract « Petite »; « Prise » appears only in the note explaining the two names', () => {
+    const text = RULEBOOK.map((r) => `${r.title}\n${r.body}`).join('\n');
+    const note = text.split('\n').filter((line) => line.startsWith('**Petite ou Prise ?**'));
+    expect(note).toHaveLength(1);
+    const rest = text.split('\n').filter((line) => !line.startsWith('**Petite ou Prise ?**')).join('\n');
+    expect(rest).not.toMatch(/\bPrise\b/);
+    expect(rest).toMatch(/\bPetite\b/);
+  });
 });

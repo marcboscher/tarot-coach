@@ -234,7 +234,7 @@ Lue avec les signes :
 
 Le preneur marque **3 fois** ce score, et chaque défenseur marque l'opposé : le total des scores est toujours nul.
 
-**Exemple officiel** : Prise chutée de 7, avec une poignée simple et le Petit au bout réalisé par le preneur. Chaque défenseur reçoit 25 + 7 + 20 − 10 = **42 points** et le preneur perd **126** points.`,
+**Exemple officiel** : Petite chutée de 7, avec une poignée simple et le Petit au bout réalisé par le preneur. Chaque défenseur reçoit 25 + 7 + 20 − 10 = **42 points** et le preneur perd **126** points.`,
   },
 ];
 
