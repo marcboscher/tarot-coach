@@ -26,9 +26,6 @@ export function BidGuide({ guide, onOpenRule }: BidGuideProps) {
           <button type="button" class="btn btn--link btn--inline" onClick={() => onOpenRule('regle.contrats')}>
             Contrats
           </button>
-          <button type="button" class="btn btn--link btn--inline" onClick={() => onOpenRule('regle.score')}>
-            Score
-          </button>
         </span>
       </header>
       <ul class="guide__rows">
