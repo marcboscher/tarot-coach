@@ -30,7 +30,7 @@ npm run build   # build de production dans dist/
 npm run icons   # régénère les icônes PWA et l'icône d'onglet
 ```
 
-Le déploiement sur GitHub Pages est automatique à chaque push sur `main` (`.github/workflows/deploy.yml`).
+Le déploiement sur GitHub Pages est automatique à chaque push sur `main` (`.github/workflows/deploy.yml`). Chaque publication reçoit automatiquement un nouveau numéro de version (`1.0.<n° de déploiement>`, suivi du commit), affiché dans « À propos ».
 
 ## Crédits
 

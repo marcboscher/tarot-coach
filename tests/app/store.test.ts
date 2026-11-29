@@ -71,9 +71,16 @@ describe('settings', () => {
   });
 
   it('defaults, and merges a stored partial over them', () => {
-    expect(loadSettings()).toEqual({ coachLevel: 'conseil', bidGuide: true, liveFlags: false, showIndex: 'auto', aiSpeedMs: 700 });
+    expect(loadSettings()).toEqual({ coachLevel: 'conseil', bidGuide: true, liveFlags: false, showIndex: 'auto', aiSpeedMs: 700, afterTrick: 'clic' });
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiSpeedMs: 300, liveFlags: true }));
     expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, aiSpeedMs: 300, liveFlags: true });
+  });
+
+  it('afterTrick: stored choice kept, an unknown value falls back to "clic"', () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ afterTrick: 'lent' }));
+    expect(loadSettings().afterTrick).toBe('lent');
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ afterTrick: 'n/a' }));
+    expect(loadSettings().afterTrick).toBe('clic');
   });
 
   it('save then load; corrupt JSON gives defaults', () => {

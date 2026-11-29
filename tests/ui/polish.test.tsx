@@ -28,7 +28,7 @@ describe('À propos', () => {
     expect(text).toContain('Wikimedia Commons');
     expect(text).toContain('Domaine public');
     expect(text).toContain('Fédération Française de Tarot');
-    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(APP_VERSION).toMatch(/^\d+\.\d+(\.\d+( \([0-9a-f]{7}\))?|-dev)$/);
     expect(text).toContain(`Version ${APP_VERSION}`);
   });
 });

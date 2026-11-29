@@ -205,6 +205,28 @@ describe('App', () => {
     }
     expect(trickCards().length > 2 || document.querySelector('.hand--active')).toBeTruthy();
   });
+  it('setting « Après chaque pli »: "lent" and "rapide" collect the trick by themselves, "clic" waits', async () => {
+    const heldAfter = async (afterTrick: string, waitMs: number) => {
+      cleanup();
+      localStorage.clear();
+      localStorage.setItem('tarot-coach/settings', JSON.stringify({ afterTrick }));
+      save(newMatch(12345, 3));
+      render(<App />);
+      const trickHeld = () => screen.queryByText(/^Pli pour /) !== null;
+      for (let i = 0; i < 300 && !trickHeld(); i++) {
+        if (button('Passe')) fireEvent.click(button('Passe')!);
+        else if (!humanMove()) await act(() => void vi.advanceTimersByTime(200)); // humanMove also acknowledges the chien
+      }
+      expect(trickHeld()).toBe(true);
+      await act(() => void vi.advanceTimersByTime(waitMs));
+      await act(() => void vi.advanceTimersByTime(350)); // the sweep
+      return trickHeld();
+    };
+    expect(await heldAfter('rapide', 950)).toBe(false);
+    expect(await heldAfter('lent', 1500)).toBe(true); // still on the table after 1.5 s…
+    expect(await heldAfter('lent', 2600)).toBe(false); // …collected after 2.5 s
+    expect(await heldAfter('clic', 60_000)).toBe(true);
+  });
 });
 
 /** Scripted human: passes, no chelem, no poignée, otherwise the first legal action. */
@@ -280,4 +302,5 @@ describe('App save failure', () => {
     fireEvent.click(button('Passe')!);
     expect(button('Conseil')!.disabled).toBe(true);
   });
+
 });

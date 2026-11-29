@@ -198,7 +198,7 @@ describe('reportText', () => {
     const text = reportText(m, m.current, advice);
     if (d.action.type !== 'play') throw new Error('expected a card');
     expect(text).toContain('Graine de la partie : 4242');
-    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/); // from package.json via the Vite define
+    expect(APP_VERSION).toMatch(/^\d+\.\d+(\.\d+( \([0-9a-f]{7}\))?|-dev)$/); // from package.json via the Vite define
     expect(text).toContain(`Version : ${APP_VERSION}`);
     expect(text).toContain(`Donne : ${m.deals.length + 1}`);
     expect(text).toContain(`Conseil : ${d.action.card}`);

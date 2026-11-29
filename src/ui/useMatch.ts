@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { humanAct, isDealOver, needsComputer, nextDeal, stepComputer, undo } from '../app/controller';
 import { type Match, newMatch } from '../app/match';
 import { clear, load, save } from '../app/store';
+import type { AfterTrick } from '../app/settings';
 import { type Action, type GameState, IllegalAction } from '../engine/game';
 
+/** How long a completed trick stays on the table when it moves on by itself (setting « Après chaque pli »). */
+export const AFTER_TRICK_MS: Record<Exclude<AfterTrick, 'clic'>, number> = { lent: 2500, rapide: 900 };
 /** The collected trick slides to its winner (matches the `.trick` transition). */
 export const SWEEP_MS = 300;
 const REDEAL_BANNER_MS = 1800;
@@ -41,7 +44,7 @@ export const REDEAL_TEXT: Record<NonNullable<GameState['redealReason']>, string>
  * until the player collects it, cancelled deals are announced then redealt. Every change is saved.
  * `paused` (a screen or dialog covers the table) stops the computer seats and the timers.
  */
-export function useMatch(speedMs: number, paused = false) {
+export function useMatch(speedMs: number, paused = false, afterTrick: AfterTrick = 'clic') {
   const [match, setMatch] = useState<Match>(() => load() ?? newMatch());
   const [saveFailed, setSaveFailed] = useState(false);
   /** Last save's outcome: the notice shows once per run of failures, not after every move. */
@@ -91,7 +94,12 @@ export function useMatch(speedMs: number, paused = false) {
   }, [error]);
 
   // Completed trick: stays on the table until the player collects it ("Continuer", a tap, Space or Enter),
-  // then slides to its winner.
+  // or by itself after a delay when the setting says so; then it slides to its winner.
+  useEffect(() => {
+    if (!hold || hold.sweeping || paused || afterTrick === 'clic') return;
+    const t = setTimeout(() => setHold({ ...hold, sweeping: true }), AFTER_TRICK_MS[afterTrick]);
+    return () => clearTimeout(t);
+  }, [hold, paused, afterTrick]);
   useEffect(() => {
     if (!hold || !hold.sweeping || paused) return;
     const t = setTimeout(() => setHold(null), SWEEP_MS);

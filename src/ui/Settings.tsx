@@ -7,6 +7,12 @@ const INDEX_OPTIONS: { value: SettingsData['showIndex']; label: string }[] = [
   { value: 'jamais', label: 'Jamais' },
 ];
 
+const AFTER_TRICK_OPTIONS: { value: SettingsData['afterTrick']; label: string }[] = [
+  { value: 'clic', label: 'Attendre un clic' },
+  { value: 'lent', label: 'Continuer lentement' },
+  { value: 'rapide', label: 'Continuer vite' },
+];
+
 const SPEED_OPTIONS: { value: number; label: string }[] = [
   { value: 1200, label: 'Lente' },
   { value: 700, label: 'Normale' },
@@ -40,6 +46,17 @@ export function Settings({ settings, onChange, onClose }: SettingsProps) {
           {SPEED_OPTIONS.map((o) => (
             <label key={o.value} class={settings.aiSpeedMs === o.value ? 'is-on' : ''}>
               <input type="radio" name="aiSpeed" checked={settings.aiSpeedMs === o.value} onChange={() => set('aiSpeedMs', o.value)} />
+              {o.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Après chaque pli</legend>
+        <div class="segmented">
+          {AFTER_TRICK_OPTIONS.map((o) => (
+            <label key={o.value} class={settings.afterTrick === o.value ? 'is-on' : ''}>
+              <input type="radio" name="afterTrick" checked={settings.afterTrick === o.value} onChange={() => set('afterTrick', o.value)} />
               {o.label}
             </label>
           ))}

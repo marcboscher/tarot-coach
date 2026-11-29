@@ -5,9 +5,19 @@ import { readFileSync } from 'node:fs';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
+/**
+ * Version shown in « À propos ». Each publish to GitHub Pages gets the next number automatically:
+ * major.minor come from package.json, the last number is the deploy workflow's run number (GITHUB_RUN_NUMBER),
+ * followed by the short commit id. Local builds read e.g. "1.0-dev".
+ */
+const [major, minor] = version.split('.');
+const run = process.env.GITHUB_RUN_NUMBER;
+const sha = process.env.GITHUB_SHA?.slice(0, 7);
+const appVersion = run ? `${major}.${minor}.${run}${sha ? ` (${sha})` : ''}` : `${major}.${minor}-dev`;
+
 export default defineConfig({
   base: '/tarot-coach/',
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(appVersion) },
   plugins: [
     preact(),
     VitePWA({

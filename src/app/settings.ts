@@ -4,7 +4,12 @@ export interface Settings {
   liveFlags: boolean;
   showIndex: 'auto' | 'toujours' | 'jamais';
   aiSpeedMs: number;
+  /** After each completed trick: wait for the player's click, or move on by itself (slowly or quickly). */
+  afterTrick: AfterTrick;
 }
+
+export type AfterTrick = 'clic' | 'lent' | 'rapide';
+const AFTER_TRICK: readonly AfterTrick[] = ['clic', 'lent', 'rapide'];
 
 export const SETTINGS_KEY = 'tarot-coach/settings';
 
@@ -14,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   liveFlags: false,
   showIndex: 'auto',
   aiSpeedMs: 700,
+  afterTrick: 'clic',
 };
 
 function storage(): Storage | null {
@@ -30,7 +36,9 @@ export function loadSettings(): Settings {
     if (!raw) return { ...DEFAULT_SETTINGS };
     const stored: unknown = JSON.parse(raw);
     if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return { ...DEFAULT_SETTINGS };
-    return { ...DEFAULT_SETTINGS, ...(stored as Partial<Settings>) };
+    const merged = { ...DEFAULT_SETTINGS, ...(stored as Partial<Settings>) };
+    if (!AFTER_TRICK.includes(merged.afterTrick)) merged.afterTrick = DEFAULT_SETTINGS.afterTrick;
+    return merged;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
