@@ -166,7 +166,7 @@ Quand c'est un atout qui est demandé, vous devez fournir de l'atout (voir « Mo
 
 Si un atout a déjà été joué dans le pli, vous devez **surcouper** si vous le pouvez : jouer un atout plus fort.
 
-Si vous ne pouvez pas surcouper, vous jouez quand même un atout, plus faible : c'est **pisser** (on dit aussi sous-couper). Cet atout ne gagnera pas le pli, mais la règle l'impose.
+Si vous ne pouvez pas surcouper, vous jouez quand même un atout, plus faible : c'est **pisser** (on dit aussi faire pipi). Cet atout ne gagnera pas le pli, mais la règle l'impose.
 
 Ces obligations s'appliquent même si un joueur de votre camp est déjà en train de gagner le pli.
 
