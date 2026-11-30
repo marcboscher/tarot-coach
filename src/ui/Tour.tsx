@@ -6,13 +6,17 @@ import { useDialog } from './useDialog';
 // It does not teach tarot (the « Règles » do that).
 
 export interface TourStep {
-  /** CSS selector of the element to spotlight; when it is missing, the bubble sits in the middle. */
-  target: string;
+  /** CSS selector of the element to spotlight; without one (or when it is missing), the bubble sits in the middle. */
+  target?: string;
   title: string;
   text: string;
 }
 
 export const TOUR_STEPS: TourStep[] = [
+  {
+    title: 'Bienvenue',
+    text: 'Tarot Coach vous fait jouer au Tarot à quatre, contre l’ordinateur, avec un coach à vos côtés. Le but : progresser à chaque donne en comprenant pourquoi un coup est le bon.',
+  },
   {
     target: '.tour-conseil',
     title: 'Le coach',
@@ -40,14 +44,18 @@ const GAP = 12;
 
 type Box = { top: number; left: number; width: number; height: number };
 
-function useTargetBox(selector: string): Box | null {
+function useTargetBox(selector: string | undefined): Box | null {
   const read = (): Box | null => {
-    const r = document.querySelector(selector)?.getBoundingClientRect();
+    const r = selector ? document.querySelector(selector)?.getBoundingClientRect() : undefined;
     return r && r.width > 0 ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
   };
   const [box, setBox] = useState<Box | null>(read);
+  const [, setSize] = useState(0); // a resize re-renders even with nothing spotlighted (the bubble is centred on the viewport)
   useLayoutEffect(() => {
-    const update = () => setBox(read());
+    const update = () => {
+      setBox(read());
+      setSize((n) => n + 1);
+    };
     update();
     globalThis.addEventListener?.('resize', update);
     return () => globalThis.removeEventListener?.('resize', update);

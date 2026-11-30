@@ -14,7 +14,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const tour = () => screen.queryByRole('dialog', { name: /Le coach|Le plan de jeu|Votre jeu|Règles et menu/ });
+const tour = () => screen.queryByRole('dialog', { name: /Bienvenue|Le coach|Le plan de jeu|Votre jeu|Règles et menu/ });
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Suivant' }));
 
 describe('guided tour', () => {
@@ -24,16 +24,21 @@ describe('guided tour', () => {
     expect(tour()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: "C'est parti" }));
 
+    // A welcome first, in the middle of the screen (nothing spotlighted).
+    expect(screen.getByRole('dialog', { name: 'Bienvenue' })).toBeTruthy();
+    expect(screen.getByText(/Tarot Coach vous fait jouer au Tarot/)).toBeTruthy();
+    expect(document.querySelector('.tour__spot')).toBeNull();
+    next();
     expect(screen.getByRole('dialog', { name: 'Le coach' })).toBeTruthy();
-    expect(screen.getByText(`1 / ${TOUR_STEPS.length}`)).toBeTruthy();
-    // Both of its first stops exist on the table.
-    expect(document.querySelector(TOUR_STEPS[0].target)?.querySelector('button[aria-label="Conseil"]')).toBeTruthy();
-    expect(document.querySelector(TOUR_STEPS[1].target)?.querySelector('button[aria-label="Plan de jeu"]')).toBeTruthy();
+    expect(screen.getByText(`2 / ${TOUR_STEPS.length}`)).toBeTruthy();
+    // The coach and the plan stops exist on the table.
+    expect(document.querySelector(TOUR_STEPS[1].target!)?.querySelector('button[aria-label="Conseil"]')).toBeTruthy();
+    expect(document.querySelector(TOUR_STEPS[2].target!)?.querySelector('button[aria-label="Plan de jeu"]')).toBeTruthy();
     next();
     expect(screen.getByRole('dialog', { name: 'Le plan de jeu' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Précédent' }));
     expect(screen.getByRole('dialog', { name: 'Le coach' })).toBeTruthy();
-    for (let i = 1; i < TOUR_STEPS.length; i++) next();
+    for (let i = 2; i < TOUR_STEPS.length; i++) next();
     expect(screen.queryByRole('button', { name: 'Passer' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'C’est parti' }));
     expect(tour()).toBeNull();
@@ -53,7 +58,7 @@ describe('guided tour', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Visite guidée' }));
-    expect(screen.getByRole('dialog', { name: 'Le coach' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Bienvenue' })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(tour()).toBeNull();
   });
