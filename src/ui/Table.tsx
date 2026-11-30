@@ -389,6 +389,7 @@ export function Table(props: TableProps) {
           {onAdvise && (
             <IconButton
               primary
+              class="tour-conseil"
               label={SHORTCUTS.conseil.label}
               hint={canAdvise ? SHORTCUTS.conseil.hint : 'Disponible quand c’est à vous de décider.'}
               shortcut={SHORTCUTS.conseil.key}
@@ -399,6 +400,7 @@ export function Table(props: TableProps) {
             />
           )}
           <IconButton
+            class="tour-plan"
             label={SHORTCUTS.plan.label}
             hint={onPlan ? SHORTCUTS.plan.hint : 'Disponible pendant la donne.'}
             shortcut={SHORTCUTS.plan.key}

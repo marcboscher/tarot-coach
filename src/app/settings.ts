@@ -72,6 +72,26 @@ export function markNamesAsked(): void {
   }
 }
 
+/** Set once the guided tour has been completed or skipped: it never starts by itself again (the menu can replay it). */
+export const TOUR_DONE_KEY = 'tarot-coach/tour-done';
+
+export function tourDone(): boolean {
+  try {
+    const st = storage();
+    return !st || st.getItem(TOUR_DONE_KEY) === '1'; // no storage: do not show it on every launch
+  } catch {
+    return true;
+  }
+}
+
+export function markTourDone(): void {
+  try {
+    storage()?.setItem(TOUR_DONE_KEY, '1');
+  } catch {
+    /* no storage */
+  }
+}
+
 export function saveSettings(s: Settings): void {
   try {
     storage()?.setItem(SETTINGS_KEY, JSON.stringify(s));

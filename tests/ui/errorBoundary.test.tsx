@@ -9,6 +9,7 @@ import { ErrorBoundary } from '../../src/ui/ErrorBoundary';
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('tarot-coach/names-asked', '1'); // skip the first-launch « Les joueurs » dialog
+  localStorage.setItem('tarot-coach/tour-done', '1'); // and the first-launch tour
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {

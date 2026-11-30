@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isDealOver, isHumanTurn } from '../app/controller';
-import { type Settings as SettingsData, loadSettings, namesAsked, saveSettings } from '../app/settings';
+import { type Settings as SettingsData, loadSettings, namesAsked, saveSettings, tourDone } from '../app/settings';
 import { setSeatNames } from '../engine/seats';
 import { type Advice, advise, explainMove, handPlan } from '../coach/coach';
 import { tracking } from '../coach/advise';
@@ -20,6 +20,7 @@ import { NamesDialog } from './Names';
 import { Rulebook } from './Rulebook';
 import { ScoreSheet } from './ScoreSheet';
 import { Settings } from './Settings';
+import { Tour } from './Tour';
 import { useShortcuts } from './shortcuts';
 import { CardsPopover, LastTrickPopover, type ShownCards, Table, canShowLastTrick } from './Table';
 import { ExplainPopover } from './TrickArea';
@@ -35,6 +36,8 @@ export function App() {
   const [rules, setRules] = useState<{ focus: RuleId | null } | null>(null);
   // First launch: offer to name the players (once, whatever the answer).
   const [overlay, setOverlay] = useState<Overlay>(() => (namesAsked() ? null : 'names'));
+  /** The guided tour: pending at the first launch (after the names), or replayed from the menu. */
+  const [tour, setTour] = useState(() => !tourDone());
   const [menu, setMenu] = useState(false);
   const [shown, setShown] = useState<ShownCards | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
@@ -48,7 +51,9 @@ export function App() {
   /** That recorded advice, opened from the toast ("Pourquoi ?"). */
   const [flagged, setFlagged] = useState<RecordedAdvice | null>(null);
 
-  const paused = rules !== null || overlay !== null || menu || shown !== null || planOpen || adviceOpen || flagged !== null || explain !== null || lastOpen;
+  const busy = rules !== null || overlay !== null || menu || shown !== null || planOpen || adviceOpen || flagged !== null || explain !== null || lastOpen;
+  // The tour holds play while pending, and shows once nothing else is open (the names dialog first).
+  const paused = busy || tour;
   const game = useMatch(settings.aiSpeedMs, paused, settings.afterTrick, settings.askChelem);
   const { match, hold } = game;
   const s = match.current;
@@ -146,6 +151,7 @@ export function App() {
                   ['Feuille de score', fromMenu(() => setOverlay('scores'))],
                   ['Paramètres', fromMenu(() => setOverlay('settings'))],
                   ['Nouvelle partie', fromMenu(() => setOverlay('confirm-new'))],
+                  ['Visite guidée', fromMenu(() => setTour(true))],
                   ['À propos', fromMenu(() => setOverlay('about'))],
                 ]}
               />
@@ -277,6 +283,7 @@ export function App() {
         </Modal>
       )}
       {rules && <Rulebook focus={rules.focus} onClose={() => setRules(null)} />}
+      {tour && !busy && !showSummary && <Tour onClose={() => setTour(false)} />}
     </div>
   );
 }

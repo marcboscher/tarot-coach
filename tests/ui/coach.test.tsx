@@ -9,6 +9,7 @@ import { App } from '../../src/ui/App';
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('tarot-coach/names-asked', '1'); // skip the first-launch « Les joueurs » dialog
+  localStorage.setItem('tarot-coach/tour-done', '1'); // and the first-launch tour
   vi.useFakeTimers();
   save(newMatch(12345, 3)); // dealer 3: you speak first
 });
