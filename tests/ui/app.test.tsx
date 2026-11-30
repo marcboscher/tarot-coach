@@ -123,7 +123,9 @@ describe('App', () => {
     expect(document.querySelectorAll('.chien .card')).toHaveLength(6);
     await act(() => void vi.advanceTimersByTime(1000));
     expect(load()!.current.phase).not.toBe('ecart');
-    expect(document.querySelector('.center__continue-room')).toBeNull();
+    // The chien gone, the room stays (as for the trick) but leaves the chien's in-flow placement.
+    expect(document.querySelector('.center__continue-room .center__continue')).toBeTruthy();
+    expect(document.querySelector('.center__continue-room .center__continue--flow')).toBeNull();
     for (let i = 0; i < 40 && load()!.current.phase !== 'play'; i++) await act(() => void vi.advanceTimersByTime(1000));
     expect(load()!.current.phase).toBe('play');
     fireEvent.click(button('Chien')!);

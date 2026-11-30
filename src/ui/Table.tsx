@@ -321,6 +321,7 @@ export function Table(props: TableProps) {
 
   /** A computer took Prise/Garde: its chien sits in the centre, under a caption and (until acknowledged) « Continuer ». */
   const othersChien = chienRevealed(s) && s.taker !== null && s.taker !== 0;
+  const continueShown = (!!hold && !hold.sweeping) || chienPending;
 
   return (
     <div class="rail">
@@ -358,25 +359,32 @@ export function Table(props: TableProps) {
               onCardTap={trick && onExplain ? (seat) => onExplain(trickIndex, seat) : undefined}
             />
           )}
-          {((hold && !hold.sweeping) || chienPending) && !banner && (
-            <IconButton
-              class={`center__continue${chienPending ? ' center__continue--flow' : ''}`}
-              primary
-              tip="side"
-              label={SHORTCUTS.continuer.label}
-              hint={chienPending ? 'Le chien a été montré : poursuivre la donne.' : SHORTCUTS.continuer.hint}
-              shortcut={SHORTCUTS.continuer.key}
-              keys={SHORTCUTS.continuer.aria}
-              icon={<ContinueIcon size="26px" />}
-              onClick={chienPending ? onAckChien : onCollect}
-            />
-          )}
-          {/* After "Continuer" the chien stays until the taker's écart: keep the button's room so it does not slide down. */}
-          {othersChien && !chienPending && !banner && (
-            <div class="center__continue-room" aria-hidden="true">
-              <IconButton class="center__continue center__continue--flow" label={SHORTCUTS.continuer.label} hint="" icon={<ContinueIcon size="26px" />} disabled />
-            </div>
-          )}
+          {!banner &&
+            (continueShown ? (
+              <IconButton
+                class={`center__continue${chienPending ? ' center__continue--flow' : ''}`}
+                primary
+                tip="side"
+                label={SHORTCUTS.continuer.label}
+                hint={chienPending ? 'Le chien a été montré : poursuivre la donne.' : SHORTCUTS.continuer.hint}
+                shortcut={SHORTCUTS.continuer.key}
+                keys={SHORTCUTS.continuer.aria}
+                icon={<ContinueIcon size="26px" />}
+                onClick={chienPending ? onAckChien : onCollect}
+              />
+            ) : (
+              // An invisible copy holds the button's room whenever it is away, so the trick and the chien never move
+              // when it comes and goes (it sits in the flow on narrow and short screens; beside the trick it takes no room).
+              <div class="center__continue-room" aria-hidden="true">
+                <IconButton
+                  class={`center__continue${othersChien ? ' center__continue--flow' : ''}`}
+                  label={SHORTCUTS.continuer.label}
+                  hint=""
+                  icon={<ContinueIcon size="26px" />}
+                  disabled
+                />
+              </div>
+            ))}
           <p class="center__status" aria-live="polite">
             {heldTrick && heldTrick.winner !== null ? `Pli pour ${heldTrick.winner === 0 ? 'vous' : SEAT_NAMES[heldTrick.winner]}.` : status(s, turn, chienPending)}
           </p>
